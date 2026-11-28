@@ -549,7 +549,7 @@ So, like most 2D renderers and like the GPUs with an sRGB render target, we keep
 
 ## What's Next
 
-We can draw transparent shapes and sprites now. But everything we draw is still placed with pixel coordinates, and turning or scaling a sprite takes the math of `TurnedCorners` from part 7, by hand. In part 9, we'll describe positions, rotations and scales with 3 by 3 matrices, combine them into transforms, and add a 2D camera that can move around a world that's larger than the screen.
+We can draw transparent shapes and sprites now. But everything we draw is still placed with pixel coordinates, and turning or scaling a sprite takes the math of `TurnedCorners` from part 7, by hand. In [part 9](/2d-software-rasterizer-9-transforms/), we'll describe positions, rotations and scales with 3 by 3 matrices, combine them into transforms, and add a 2D camera that can move around a world that's larger than the screen.
 
 ## References
 

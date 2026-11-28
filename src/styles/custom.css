@@ -157,6 +157,8 @@
 .sl-markdown-content img.pixel-art { image-rendering: pixelated; width: 100%; height: auto; }
 /* 2D Software Rasterizer part 8: alpha blending. */
 .sl-markdown-content iframe.embed-alpha-blending { aspect-ratio: auto; height: 560px; min-height: 0; }
+/* 2D Software Rasterizer part 9: the order of transforms. */
+.sl-markdown-content iframe.embed-transform-order { aspect-ratio: auto; height: 540px; min-height: 0; }
 
 
 /* Theme-specific images: <img class="light-only"> / <img class="dark-only"> (e.g. the GitHub mark). */

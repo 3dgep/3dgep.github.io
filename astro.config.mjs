@@ -187,6 +187,7 @@ export default defineConfig({
 						{ label: 'Part 6: Barycentric Coordinates', slug: '2d-software-rasterizer-6-barycentric' },
 						{ label: 'Part 7: Texturing', slug: '2d-software-rasterizer-7-texturing' },
 						{ label: 'Part 8: Blending', slug: '2d-software-rasterizer-8-blending' },
+						{ label: 'Part 9: Transforms', slug: '2d-software-rasterizer-9-transforms' },
 					],
 				},
 				{

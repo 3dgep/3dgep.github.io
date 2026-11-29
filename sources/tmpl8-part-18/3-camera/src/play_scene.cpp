@@ -34,5 +34,9 @@ namespace Tmpl8
     {
         background.Draw(screen, camera.X(), static_cast<int>(level.Height()) - ScreenHeight - camera.Y());
         level.Draw(screen, camera);
+        // A crosshair on the target, so that you can see where the camera looks.
+        const int x = static_cast<int>(target.x) - camera.X(), y = static_cast<int>(target.y) - camera.Y();
+        screen.Line(x - 5, y, x + 5, y, 0xff0000);
+        screen.Line(x, y - 5, x, y + 5, 0xff0000);
     }
 }

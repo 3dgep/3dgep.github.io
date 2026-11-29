@@ -526,61 +526,63 @@ Add a header file `background.hpp`:
 ```cpp source="tmpl8-part-18/3-camera/src/background.hpp#L1-L23"
 ```
 
-The `strip` is a `Sprite` with one frame. The top of each strip (in `assets/backgrounds`) is a piece of sky, so the colour of its top-left pixel is the colour of the sky of that background. The constructor takes the file of the strip, so every level can have its own background.
+The `strip` is a `Sprite` with one frame. The top of each strip (in `assets/backgrounds`) is a piece of sky, so the colour of its top-left pixel is the colour of the sky of that background. The constructor takes the file of the strip, so each level will have its own background.
 
 Add `background.cpp`, with the constructor:
 
 ```cpp source="tmpl8-part-18/3-camera/src/background.cpp#L1-L9"
 ```
 
-In the *initializer list* of the constructor (after the `:`), `strip` loads the file, and `sky` gets the colour of the first pixel of the strip. The members are made in the order in which they're declared in the class, so `strip` is ready when `sky` reads it. `& 0xffffff` keeps the red, green and blue of the pixel, and removes its alpha. That's all the constructor has to do, so its body is empty.
+In the *initializer list* of the constructor (the part after the `:`), `strip` loads the file, and `sky` gets the colour of the first pixel of the strip. The order that the member variables are declared in the class determines the order that they are initialized (even if you change the order in the constructor initializer list). Since `strip` comes before `sky` in the header file, `strip` is ready when `sky` reads its pixel. `& 0xffffff` is a *mask* that keeps the red, green and blue channels of the pixel, and removes its alpha. That's all the constructor has to do, so its body can be left empty.
 
-Below the constructor, add `Draw`:
+Below the constructor, add the `Background::Draw` method:
 
 ```cpp source="tmpl8-part-18/3-camera/src/background.cpp#L11-L23"
 ```
 
-`Draw` fills the screen with the sky, and then draws the strip as many times as it takes to fill the width of the screen. The strip moves at 30% of the speed of the camera. The `%` (the remainder of a division) makes the strip start again after one strip width, so the first copy always sticks out over the left edge of the screen by 0 to `width - 1` pixels, however far the camera has moved.
+`Draw` fills the screen with the color of the sky, and then draws the strip as many times as it takes to fill the width of the screen. The strip moves at 30% of the speed of the camera. The `%` (the remainder after division) makes the strip start again after one strip width, so the first copy always sticks out over the left edge of the screen by 0 to `width - 1` pixels, depending on how far the camera has moved.
 
-The strip is drawn at the bottom of the screen. When the camera goes up in a tall level, the strip goes down, by 30% of the height of the camera above the bottom of the level. That's the `height` of `Draw`.
+The strip is drawn at the bottom of the screen. When the camera moves up, the strip down down, by 30% of the height of the camera above the bottom of the level. That's the `height` of `Draw`.
 
 ### Flying Through the Level
 
-There's no player yet, so for now, the arrow keys move the target of the camera. This lets you fly through a level, and look at it. In `play_scene.hpp`, include the headers of the camera and the background, and add the camera, the background and the target:
+There's no player yet, so for now, the arrow keys move the target of the camera. This lets you fly through a level, and look at it before we have the player class. In `play_scene.hpp`, include the headers of the camera and the background, and add the camera, the background and the target:
 
 ```cpp source="tmpl8-part-18/3-camera/src/play_scene.hpp#L1-L27" {3-4,23-25}
 ```
 
-`target` is a position in the level, like the position of the player will be later on.
+`target` is a position in the level, like the position of the player.
 
-Level 3 is the tallest level, so the scene loads level 3 for now, with the desert background that goes with its sand. In `play_scene.cpp`, include `<algorithm>`, and change the constructor:
+Level 3 is the tallest level, so the scene loads level 3 for now, with the desert background that goes with its sand tiles. In `play_scene.cpp`, include `<algorithm>`, and change the constructor to this:
 
 ```cpp source="tmpl8-part-18/3-camera/src/play_scene.cpp#L1-L14" {5,11-13}
 ```
 
-The constructor puts the target at the bottom-left corner of the level, and the camera jumps there.
+The constructor puts the target at the bottom-left corner of the level, and the camera is moved there.
 
-In `Tick`, the arrow keys move the target:
+In `PlayScene::Tick`, the arrow keys are used to move the target and the camera follows the target:
 
 ```cpp source="tmpl8-part-18/3-camera/src/play_scene.cpp#L16-L31" {3-15}
 ```
 
 The target moves 300 pixels per second. `GetKey` is true as long as a key is held down, so the target keeps moving while you hold an arrow key. `std::clamp` keeps the target in the level, and the camera follows it.
 
-`Draw` draws the background first, and the level on top of it:
+`PlayScene::Draw` draws the background first, the level on top of it, and a red crosshair to show the position of the target:
 
-```cpp source="tmpl8-part-18/3-camera/src/play_scene.cpp#L33-L38" {3-4}
+```cpp source="tmpl8-part-18/3-camera/src/play_scene.cpp#L33-L42" {3-8}
 ```
 
 The level is drawn through the camera now, and the background needs to know how high the camera is. The level is `level.Height()` pixels high, and the camera can go as low as `level.Height() - ScreenHeight`, so the camera is `level.Height() - ScreenHeight - camera.Y()` pixels above the bottom of the level.
 
+The `target` is a position in the level, so like the tiles, it's drawn at its position minus the position of the camera. Two short red lines make a crosshair there. In the middle of the level, the camera follows the target to keep the crosshair in the middle of the screen. Near the edges of the level, the camera stops, and the crosshair moves away from the middle.
+
 Press <kbd>F5</kbd>, and fly through the level with the arrow keys:
 
-<iframe class="embed embed-tmpl8 embed-480x270" src="/demos/cpp-fast-track-18-camera/index.html" title="Level 3 of Alien Jump, with the camera flown by the arrow keys; the desert background scrolls slower than the level" loading="lazy" allowfullscreen></iframe>
+<iframe class="embed embed-tmpl8 embed-480x270" src="/demos/cpp-fast-track-18-camera/index.html" title="Level 3 of Alien Jump, with a red crosshair on the camera's target, which the arrow keys move; the desert background scrolls slower than the level" loading="lazy" allowfullscreen></iframe>
 
 <div class="caption">
 
-Fly through level 3 with the arrow keys, and watch the background scroll slower than the level. Press <kbd>Enter</kbd> on the title screen first. (Click the demo first, so that it gets the keys.)
+Fly through level 3 with the arrow keys, and watch the background scroll slower than the level. The red crosshair is the target that the camera follows. Press <kbd>Enter</kbd> on the title screen first. (Click the demo first, so that it gets the keys.)
 
 </div>
 
@@ -719,7 +721,7 @@ In `Tick`, remove the code for the arrow keys, because the player moves now, and
 
 <kbd>C</kbd> turns the collider view on and off. A player that falls out of the bottom of the level starts at the beginning again.
 
-In `Draw`, draw the player after the level, so that it's in front of it, and the colliders after that:
+In `Draw`, remove the crosshair, because there's no target anymore. Draw the player after the level, so that it's in front of it, and the colliders after that:
 
 ```cpp source="tmpl8-part-18/4-player/src/play_scene.cpp#L26-L33" {5-7}
 ```

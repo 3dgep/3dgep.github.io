@@ -325,6 +325,11 @@ dialog.lightbox img {
 	max-height: 94vh;
 	border-radius: 0.5rem;
 }
+/* Pixel art: sharp pixels on the page and when the lightbox scales it up. */
+.sl-markdown-content img.pixelated,
+dialog.lightbox img.pixelated {
+	image-rendering: pixelated;
+}
 
 /* A small piece of a user interface inside a sentence, e.g. a toolbar button. */
 .sl-markdown-content img.inline-ui {

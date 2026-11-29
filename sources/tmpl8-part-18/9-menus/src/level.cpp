@@ -13,14 +13,14 @@ namespace Tmpl8
         if (!in)
             NotifyUser("Can't open " + file);
         rows.clear();
+        columns = 0;
         std::string line;
         while (std::getline(in, line))
+        {
             rows.push_back(line);
-
-        // Make all rows equally long, so that every row has a tile in every column.
-        columns = 0;
-        for (const std::string& row : rows)
-            columns = std::max(columns, static_cast<int>(row.size()));
+            columns = std::max(columns, static_cast<int>(line.size()));
+        }
+        // Make all rows as long as the longest one, so that every row has a tile in every column.
         for (std::string& row : rows)
             row.resize(columns, ' ');
 
@@ -88,24 +88,6 @@ namespace Tmpl8
         return box;
     }
 
-    void Level::Draw(Surface& screen, const Camera& camera)
-    {
-        // Only the tiles that are on the screen.
-        const int left = ToTile(static_cast<float>(camera.X())), right = ToTile(static_cast<float>(camera.X() + ScreenWidth));
-        const int top = ToTile(static_cast<float>(camera.Y())), bottom = ToTile(static_cast<float>(camera.Y() + ScreenHeight));
-        for (int y = top; y <= bottom; y++)
-        {
-            for (int x = left; x <= right; x++)
-            {
-                const int frame = Frame(x, y);
-                if (frame < 0)
-                    continue;
-                tiles.SetFrame(frame);
-                tiles.Draw(screen, x * TileSize - camera.X(), y * TileSize - camera.Y());
-            }
-        }
-    }
-
     // The frame in tiles.png for a tile, or -1 for an empty tile.
     int Level::Frame(int x, int y) const
     {
@@ -127,6 +109,33 @@ namespace Tmpl8
         }
     }
 
+    void Level::Draw(Surface& screen, const Camera& camera)
+    {
+        // Only the tiles that are on the screen.
+        const int left = ToTile(static_cast<float>(camera.X())), right = ToTile(static_cast<float>(camera.X() + ScreenWidth));
+        const int top = ToTile(static_cast<float>(camera.Y())), bottom = ToTile(static_cast<float>(camera.Y() + ScreenHeight));
+        for (int y = top; y <= bottom; y++)
+        {
+            for (int x = left; x <= right; x++)
+            {
+                const int frame = Frame(x, y);
+                if (frame < 0)
+                    continue;
+                tiles.SetFrame(frame);
+                tiles.Draw(screen, x * TileSize - camera.X(), y * TileSize - camera.Y());
+            }
+        }
+    }
+
+    bool Level::IsGround(int x, int y) const
+    {
+        // Outside the level, at the sides and below it, the ground goes on.
+        if (x < 0 || x >= columns || y >= static_cast<int>(rows.size()))
+            return true;
+        const char tile = TileAt(x, y);
+        return tile == '#' || tile == '*' || tile == '~';
+    }
+
     // Ground tiles fit together: the frame depends on which neighbours are ground too.
     int Level::GroundFrame(int x, int y) const
     {
@@ -139,15 +148,6 @@ namespace Tmpl8
         const int top = tile == '~' ? 2 : tile == '*' ? 4 : 0; // sand is 2 rows below grass, snow 4
         const int row = above ? (below ? 6 : 7) : top + (below ? 1 : 0);
         return row * 20 + column;
-    }
-
-    bool Level::IsGround(int x, int y) const
-    {
-        // Outside the level, at the sides and below it, the ground goes on.
-        if (x < 0 || x >= columns || y >= static_cast<int>(rows.size()))
-            return true;
-        const char tile = TileAt(x, y);
-        return tile == '#' || tile == '*' || tile == '~';
     }
 
     // Does the body overlap a solid tile?

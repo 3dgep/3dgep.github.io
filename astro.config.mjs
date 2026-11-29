@@ -113,6 +113,7 @@ export default defineConfig({
 				},
 				{
 					// Click a screenshot (<img class="screenshot">) to see it full size; click again or press Esc to close.
+					// Pixel art (<img class="screenshot pixelated">) is scaled up to fill the screen, with sharp pixels.
 					tag: 'script',
 					content: `document.addEventListener('DOMContentLoaded', () => {
 						const shots = document.querySelectorAll('.sl-markdown-content img.screenshot');
@@ -127,7 +128,18 @@ export default defineConfig({
 							img.tabIndex = 0;
 							img.setAttribute('role', 'button');
 							img.title = 'Click to enlarge';
-							const open = () => { big.src = img.currentSrc || img.src; big.alt = img.alt; dialog.showModal(); };
+							const open = () => {
+								big.src = img.currentSrc || img.src;
+								big.alt = img.alt;
+								const pixel = img.classList.contains('pixelated');
+								big.classList.toggle('pixelated', pixel);
+								big.style.width = '';
+								if (pixel && img.naturalWidth) {
+									const scale = Math.min(innerWidth * 0.96 / img.naturalWidth, innerHeight * 0.94 / img.naturalHeight);
+									big.style.width = Math.floor(img.naturalWidth * scale) + 'px';
+								}
+								dialog.showModal();
+							};
 							img.addEventListener('click', open);
 							img.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
 						}

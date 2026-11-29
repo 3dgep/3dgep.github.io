@@ -139,7 +139,7 @@ The compact view of the **Add new item** dialog box, with `src\` in front of the
 
 In both, typing `src\` in front of the name puts the file in the `src` folder. Press the **Show Compact View** button in the **Add New Item** dialog box to switch to the compact view, or press the **Show all templates** link in the compact view to switch back.
 
-The compact view may show this error when the name starts with a folder:
+The compact view may show this error when adding files to a subfolder:
 
 <img src="/images/cpp-fast-track-18/03-add-new-item-error.png" alt="A Microsoft Visual Studio message box for Add new item that says: Failed to create file 'src\scene.hpp': The method or operation is not implemented." width="651" height="293" class="screenshot" />
 
@@ -154,7 +154,7 @@ Despite the message, Visual Studio did create the file in the `src` folder. It j
 
 A file in the `src` folder can include another file in the `src` folder by its name, using double quotes like this: `#include "scene.hpp"`. With double quotes, the compiler first looks for the included file in the folder of the file that includes it. The template's headers, like `surface.hpp`, are in `src/Tmpl8`. The compiler finds them too, because the project has that folder in its **Additional Include Directories**.
 
-The `CMakeLists.txt` file and the `build-web.bat` script, which builds your game for the web, already include every `.cpp` file in the `src` folder.
+The `CMakeLists.txt` file and the `build-web.bat` script, which builds your game for the web, already include every `.cpp` file in the `src` folder and its subfolders.
 
 ## Scenes
 
@@ -177,18 +177,26 @@ The *destructor* `~Scene` is virtual too. When the game deletes a scene, through
 
 ### Text
 
-The scenes show text on the screen, like "PRESS ENTER TO PLAY". The template's `Surface::Print` method uses a tiny font, which is fine for debugging, but would be hard to read for someone playing our game. The assets contain a pixel font that matches the art used in our game. `font.png` is a sprite with a frame for every character from the space to the `~`, in the order of their ASCII codes (16 characters on a row, and 6 rows).
+The scenes show text on the screen, like "PRESS ENTER TO PLAY". The template's `Surface::Print` method uses a tiny font, which is fine for debugging, but would be hard to read for someone playing the game. The assets contain a pixel font that matches the art used in our game. `font.png` is a sprite sheet with a frame for every character from the space to the `~`, in the order of their [ASCII](https://en.cppreference.com/cpp/language/ascii) codes (16 characters on a row, and 6 rows).
+
+<img src="/images/cpp-fast-track-18/font.png" alt="The pixel font of font.png, enlarged, in a grid of 6 rows of 16 frames with the frame index under each character, from 0 at the top left to 95 at the bottom right. Frame 0 is the space, 16 to 25 are the digits 0 to 9, 33 to 58 are the uppercase letters A to Z, and 65 to 90 repeat the uppercase letters where the lowercase letters would be. Frame 94 is the tilde." width="737" height="449" class="screenshot pixelated" />
+
+<div class="caption">
+
+The frames of `font.png`, shown five times as large, with the frame index under each character. Every character is 8 pixels wide and 9 pixels high. The font has no lowercase letters, so their frames show the uppercase letters again.
+
+</div>
 
 Add a header file `text.hpp` for a class that prints with it:
 
 ```cpp source="tmpl8-part-18/1-scenes/src/text.hpp#L1-L23"
 ```
 
-`Print` draws `text` on the `screen`, with the top-left corner of the first character at `x` and `y`. `Centre` draws it in the middle of the screen, so it only needs the `y` coordinate of the text in the screen. The `font` member variable is a sprite of `font.png`, with 16 columns and 6 rows of characters. Every character in `font.png` is equally wide (the font is *monospace*), so the `Width` method multiplies the number of characters by the distance from one character to the next. This works for single-line strings. You will need to modify this function if you ever want to use it with multi-line strings.
+`Print` draws `text` on the `screen`, with the top-left corner of the first character at `x` and `y`. `Centre` draws it in the middle of the screen, so it only needs the `y` coordinate of the text in the screen. The `font` member variable is a sprite of `font.png`, with 16 columns and 6 rows of characters. Every character in `font.png` is equally wide (the font is *monospace*), so the `Width` method multiplies the number of characters by the distance from one character to the next. This works for single-line strings. You will need to modify this function if you want to use it with multi-line strings.
 
 Both the `Print` and `Center` functions take an [`std::string_view`](https://en.cppreference.com/cpp/string/basic_string_view) argument for the text to print on the screen. An `std::string_view` is a *view* of a string that just stores a pointer to the first character in the string and the length of the string. An `std::string_view` can be constructed from a string literal like `"Hello, World"` or from an `std::string`. Since it just stores a pointer to the text, it doesn't need to copy anything so it's very cheap to construct an `string_view`. A `string_view` is a *view* (it's view-only, or read-only). It can't be used to modify the original string, so you should prefer to pass strings to functions using an `std::string_view` (by value) instead of using `const char*` or `const std::string&`.
 
-`Advance` and `Height` are `static constexpr` members. `static` means that they belong to the class instead of to each object (`Text::Height` doesn't need a `Text`), and `constexpr` that their value is known at compile time.
+The `Advance` and `Height` members are `static constexpr`. `static` means that they belong to the class instead of to each object (`Text::Height` doesn't need a `Text`), and `constexpr` that their value is known at compile time.
 
 Add a source file `text.cpp`, with `Print`:
 
@@ -228,9 +236,9 @@ At the bottom of the class, remove the example of the template, the `rotatingGun
 ```cpp source="tmpl8-part-18/1-scenes/src/game.hpp#L45-L54" {1-3,8-10}
 ```
 
-A scene is an object of a class that is derived from `Scene`. The game doesn't need to know about the different scenes it needs to show. Instead, we only need to give the `Game` class a pointer to a `Scene` and the concrete scene classes will implement the `Tick` and `Draw` functions to update and render the scene. An `std::unique_ptr` is a pointer that takes unique *ownershop* of the object it points to. When the `unique_ptr` is destroyed, or another object is assigned to it, it deletes the object it points to. You never have to call `delete` yourself, and the object can never be forgotten nor can the memory "leak".
+A scene is pointer to a class that is derived from `Scene`. The game doesn't need to know about the different scenes it needs to show. Instead, we only need to give the `Game` class a pointer to a `Scene` and the concrete scene classes will implement the `Tick` and `Draw` functions to update and render the scene. An `std::unique_ptr` is a pointer that takes unique *ownershop* of the object that it points to. When the `unique_ptr` is destroyed, or another object is assigned to it, it deletes the object it currently points to. You never have to call `delete` yourself, and the object can never be forgotten nor can the memory "leak".
 
-The Game stores two pointers: one for the current scene on the screen and one for the next scene. A scene calls `ChangeScene` while its own `Tick` runs. If `ChangeScene` replaced the scene right away, the `unique_ptr` would delete the scene whose `Tick` is still running, and the program would crash. So `ChangeScene` only remembers the next scene, and the game switches after the `Tick`. Since an `std::unique_ptr` can't be copied (if it could, it wouldn't be very unique now would it?), we'll use the `std::move` utility function to *move* the pointer into `nextScene`.
+The Game stores two pointers: one for the current scene and one for the next scene. A scene calls `ChangeScene` while its own `Tick` runs. If `ChangeScene` replaced the scene right away, the `unique_ptr` would delete the scene whose `Tick` is still running, and the program would crash. So `ChangeScene` only remembers the next scene, and the game switches to that scene at the end of the `Game::Tick` function. Since an `std::unique_ptr` can't be copied (if it could be, it wouldn't be very unique now would it?), we'll use the `std::move` utility function to *move* the `next` pointer into `nextScene` pointer in the `ChangeScene` method (line 46).
 
 The game also owns a `Text` object, so that all the scenes can use the same `font.png` file. The `GetText` method can be used by the scene to get a reference to the game's `Text` object.
 
@@ -246,7 +254,7 @@ We haven't made the `MenuScene` class yet, so this won't compile yet. We'll make
 The `std::make_unique<MenuScene>(*this)` function makes a `MenuScene` object, and assigns it to the `scene` variable. The menu scene needs a reference to the game (for the keys, and text and to switch scenes using the game's `ChangeScene` method). `this` is a special pointer to the instance of the class that the function is invoked on (in this case, a pointer the the `Game` instance), so `*this` dereferences the pointer to the game and passes it as a reference to the `MenuScenes` constructor.
 
 :::note
-You could also write `scene = std::unique_ptr<MenuScene>(new MenuScene(*this));`, which does the same thing as [`std::make_unique`](https://en.cppreference.com/cpp/memory/unique_ptr/make_unique). `std::make_unique` is shorter, and it keeps `new` out of your code. Every `new` needs a matching `delete`. A `unique_ptr` deletes the object for you so you don't need to use `delete` to delete the object that a `unique_ptr` points to, and with `std::make_unique`, the object is in a `unique_ptr` from the moment it exists. So there's never a moment where you could forget to delete it. The rule of thumb in modern C++ is to avoid using `new` or `delete` directly, and to use `std::make_unique` (or `std::make_shared` for a `std::shared_ptr`) instead.
+You could also write `scene = std::unique_ptr<MenuScene>(new MenuScene(*this));`, which does the same thing as [`std::make_unique`](https://en.cppreference.com/cpp/memory/unique_ptr/make_unique). `std::make_unique` is shorter, and it keeps `new` out of your code. Every `new` needs a matching `delete`. A `unique_ptr` deletes the object for you so you don't need to use `delete` to delete the object that a `unique_ptr` points to, and with `std::make_unique`, the object is in a `unique_ptr` from the moment it exists. So there's never a moment where you could forget to delete it. The rule of thumb in modern C++ is to avoid using `new` or `delete` directly, and to use `std::make_unique` (or `std::make_shared` for a `std::shared_ptr`) instead. The [C++ Core Guidelines](https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines) say the same in rules [R.11](https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#rr-newdelete) ("Avoid calling `new` and `delete` explicitly") and [R.23](https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#rr-make_unique) ("Use `make_unique()` to make `unique_ptr`s").
 :::
 
 The game's `Tick` function just `Tick`s and `Draw`s the scene:
@@ -254,34 +262,46 @@ The game's `Tick` function just `Tick`s and `Draw`s the scene:
 ```cpp source="tmpl8-part-18/1-scenes/src/game.cpp#L24-L38" {6-13}
 ```
 
-The template gives `Game::Tick` the time since the previous frame in milliseconds. The scenes work in seconds, which makes speeds like "120 pixels per second" easy to read and reason about. But when a frame takes very long time (for example, when you're debugging, or the window was dragged around), everything would jump a long way in one frame, and the player could fall right out of the world. `std::min` makes sure that a frame never has a time delta of more than 1/30 of a second. It's better to let the game run slower than to let the physics explode with a huge delta time value! The [Game Loop](https://gameprogrammingpatterns.com/game-loop.html) chapter of *Game Programming Patterns* by Robert Nystrom explains the different ways a game can deal with the time between frames.
+The template gives `Game::Tick` the time since the previous frame in milliseconds. The scenes work in seconds, which makes speeds like "120 pixels per second" easy to read and reason about. But when a frame takes very long time (for example, when you're debugging, or the window was dragged around), everything would jump a long way in one frame, and the player could fall right out of the world. `std::min` makes sure that a frame never has a time delta of more than 1/30 of a second. It's better to let the game run slower than to let the physics explode with a huge delta time value! The [Game Loop](https://gameprogrammingpatterns.com/game-loop.html) chapter of *Game Programming Patterns* by Robert Nystrom explains the different ways a game can deal with the time between frames, and Glenn Fiedler's [Fix Your Timestep!](https://gafferongames.com/post/fix_your_timestep/) goes deeper into fixed time steps for physics.
 
 After the scene is `Tick`ed, it gets `Draw`n. If the current scene requested a scene change, the next scene takes over. `scene = std::move(nextScene)` deletes the current scene, and leaves `nextScene` empty (a `nullptr`) again.
 
-### The Title Screen and the Play Scene
+### The Menu Screen and the Play Scene
 
-The first scene is the title screen. Add a header file `menu_scene.hpp` (it becomes the main menu later):
+The first scene is the menu scene. Add a header file `menu_scene.hpp` (it becomes the main menu later):
 
 ```cpp source="tmpl8-part-18/1-scenes/src/menu_scene.hpp#L1-L22"
 ```
 
-`MenuScene` derives from `Scene` (that's the `: public Scene`), and gives `Tick` and `Draw` their code. `override` tells the compiler that these functions replace a virtual function of the base class. If you make a typo in the name or the parameters, the compiler says so, instead of quietly adding a new function that nobody calls.
+`MenuScene` is publicly derived from the `Scene` base class (that's the `: public Scene`), and it implements the virtual `Tick` and `Draw` methods from `Scene`. The `override` specifier tells the compiler that these functions replaces the virtual functions of the `Scene` class. If you mistype the function name or the function signature doesn't match, then the compiler will give you an error if the base class doesn't have a matching virtual function. Without the `override` specifier, the compiler will quietly add a new function to your class that doesn't match a function in the derived class.
 
-The scene keeps a reference to the game. `class Game;` is a forward declaration again. A reference doesn't need more than that, so `menu_scene.hpp` doesn't have to include `game.hpp`. Only the source file includes it, because it calls the functions of the game.
+The scene keeps a reference to the game. `class Game;` (on line 8) is a forward declaration again. A reference doesn't need more than that, so `menu_scene.hpp` doesn't have to include `game.hpp`. The `Game` class will only be used in `menu_scene.cpp`, so it will be included there.
 
 Add the source file `menu_scene.cpp`, with `Tick`:
 
 ```cpp source="tmpl8-part-18/1-scenes/src/menu_scene.cpp#L1-L12"
 ```
 
-When the player presses <kbd>Enter</kbd>, the title screen asks the game to switch to the play scene. `GetKeyPressed` is only true in the frame in which the key goes down, so holding <kbd>Enter</kbd> doesn't switch scenes in every frame.
+:::caution
+We haven't made the `PlayScene` class, so this won't compile yet. We'll make the `PlayScene` class in the next section.
+:::
 
-Below `Tick`, add `Draw`:
+When the player presses <kbd>Enter</kbd>, the game switches to `PlayScene`. Since `GetKeyPressed` is only true in the frame in which the key is pressed, holding <kbd>Enter</kbd> doesn't keep switching scenes every frame.
+
+Below `MenuScene::Tick`, add the `MenuScene::Draw` method:
 
 ```cpp source="tmpl8-part-18/1-scenes/src/menu_scene.cpp#L14-L20"
 ```
 
-`0xdff6f5` is the light blue of the sky, and `title.png` is the name of the game on a banner, drawn in the middle of the screen. Below it, the font of the game says what to do.
+`0xdff6f5` is a light blue sky color, and `title.png` is the name of the game on a banner, drawn in the middle of the screen. Below it, the font of the game says what to do.
+
+<img src="/images/cpp-fast-track-18/title.png" alt="The title banner of the game: a red ribbon with a light border and folded ends, with ALIEN JUMP in white pixel letters with a dark outline." width="512" height="128" class="screenshot pixelated" />
+
+<div class="caption">
+
+`title.png`, shown in the `MenuScene`.
+
+</div>
 
 The play scene doesn't do much yet. Add `play_scene.hpp`:
 
@@ -293,18 +313,20 @@ It looks just like `MenuScene`, without the title. Add `play_scene.cpp`, with `T
 ```cpp source="tmpl8-part-18/1-scenes/src/play_scene.cpp#L1-L13"
 ```
 
-For now, <kbd>Enter</kbd> goes back to the title screen, so that you can see that the switch works both ways. Add `Draw`:
+For now, <kbd>Enter</kbd> goes back to the title screen, so that you can see that the switch works both ways. 
+
+Add the `PlayScene::Draw` method:
 
 ```cpp source="tmpl8-part-18/1-scenes/src/play_scene.cpp#L15-L21"
 ```
 
-It clears the screen to the same sky, and says where the game will go. Press <kbd>F5</kbd>, and press <kbd>Enter</kbd> a few times:
+It just clears the screen to the same sky color and prints some text to the screen using the game's `Text` object. Press <kbd>F5</kbd> to debug the game in Visual Studio, and press <kbd>Enter</kbd> a few times to switch between scenes:
 
 <iframe class="embed embed-tmpl8 embed-480x270" src="/demos/cpp-fast-track-18-scenes/index.html" title="The title screen of Alien Jump; Enter switches to the play scene and back" loading="lazy" allowfullscreen></iframe>
 
 <div class="caption">
 
-The title screen and the play scene. <kbd>Enter</kbd> switches between them. (Click the demo first, so that it gets the keys.)
+The title screen and the play scene. <kbd>Enter</kbd> switches between them. (Click in the demo first, so that it gets keyboard focus.)
 
 </div>
 
@@ -331,12 +353,12 @@ You can almost see the level in it. Every character is a tile of 18×18 pixels:
 | `C` | a coin |
 | `^` | spikes |
 | `F` and `\|` | the flag at the end of the level, and its pole |
-| `g`, `t`, `c`, `m`, `s` | grass, a tree, a cactus, a mushroom and a snowman, which are only decoration |
+| `g`, `t`, `c`, `m`, `s` | grass, a tree, a cactus, a mushroom and a snowman (which are only used for decorations) |
 | `P` | where the player starts |
 | `E` and `W` | where an enemy starts, one that walks and one that flies |
 | a space | nothing |
 
-A text file is easy to make and to change. You can design a new level in any text editor, without a special tool.
+A text file is easy to make and to change. You can design a new level in any text editor, without an special tools. We just need a way to load the level files into our game.
 
 ### The Level Class
 
@@ -345,47 +367,55 @@ Add a header file `level.hpp`:
 ```cpp source="tmpl8-part-18/2-level/src/level.hpp#L1-L31"
 ```
 
-The level stores its rows of characters in a `std::vector` of `std::string`s, so `rows[y][x]` is the character of the tile in column `x` of row `y`. `tiles.png` is a sprite sheet of 20×9 tiles, and each one is a frame of the `tiles` sprite.
+The level stores its rows of text in a `std::vector` of `std::string`s, so `rows[y][x]` is the character of the tile in column `x` of row `y` in the level text file. `tiles.png` is a sprite sheet of 20×9 tiles, and each one is a frame of the `tiles` sprite.
 
-Add a source file `level.cpp`, with `Load` first:
+<img src="/images/cpp-fast-track-18/tiles.png" alt="The 20 by 9 tiles of tiles.png, enlarged, with the row and column numbers. The tiles that the level uses are labelled with their character, and the others are dimmed. The first four columns are the ground: grass tiles labelled # in rows 0 and 1, sand labelled ~ in rows 2 and 3, snow labelled * in rows 4 and 5, and dirt labelled #~* in rows 6 and 7. The crate B is in row 1, column 6, the spikes ^ in row 3, column 8, the two frames of the flag F in row 5, columns 11 and 12, the pole | in row 6, column 11, grass g, a tree t, a cactus c and a mushroom m in row 6, columns 4, 6, 7 and 8, the snowman s in row 7, column 5, and the two frames of the coin C in row 7, columns 11 and 12." width="749" height="371" class="screenshot pixelated" />
+
+<div class="caption">
+
+The tiles of `tiles.png`, (enlarged), with the corresponding character of the level that uses them. The frame of a tile is its row × 20 + its column. The flag and the coin have two animation frames each, and the dirt in rows 6 and 7 are used below all three kinds of ground. `P` (player), `E` (walking enemy) and `W` (flying enemy) aren't tiles in `tiles.png`. They are drawn from `characters.png`.
+
+</div>
+
+Add a source file `level.cpp`, with `Level::Load` first:
 
 ```cpp source="tmpl8-part-18/2-level/src/level.cpp#L1-L24"
 ```
 
-A `std::ifstream` reads a file. `std::getline` reads one line of it into `line`, and returns something that counts as `false` when there are no more lines, which ends the `while` loop. If the file can't be opened, `NotifyUser` (from the template) shows a message.
+An `std::ifstream` reads a file. `std::getline` reads one line of it into the `line` string, and returns `false` when there are no more lines to read, which ends the `while` loop. If the file can't be opened (for example, the file was not found), `NotifyUser` is used to display an error message to the user and exits the application.
 
-The rows in the file don't all have the same length, because a text editor doesn't save the spaces at the end of a line. So `Load` finds the length of the longest row, and makes every row that long. `resize` adds spaces at the end of a shorter row.
+The rows in the file don't all have the same length (for example, the level 1 has 5 empty rows of "sky"). So while `Load` reads the rows, it keeps the length of the longest row so far in `columns`. After the last row, `columns` is the length of the longest one, and a second loop makes every row that long. `resize` adds spaces at the end of a shorter row.
 
-Below `Load`, add `TileAt`:
+Below `Level::Load`, add `Level::TileAt`:
 
 ```cpp source="tmpl8-part-18/2-level/src/level.cpp#L26-L31"
 ```
 
-`TileAt` gives the character of a tile, or a space for a tile outside the level. The code that uses the level often looks at tiles next to another tile, and that tile can be outside the level. Thanks to this check, it doesn't have to check that itself.
+`Level::TileAt` method gives the character of a tile, or a space for a tile outside the level. Other methods of the `Level` class that you'll write later look at the neighbours of a tile, for example to pick the ground tile that fits with the tiles around it, or to check whether a tile next to the player is solid. For a tile at the edge of the level, a neighbour can be outside the level. Because `TileAt` treats every tile outside the level as empty, those methods never have to check the edges of the level themselves.
 
 ### Drawing the Tiles
 
-`Draw` draws every tile of the level at its place on the screen:
+`Level::Frame` tells which frame of `tiles.png` belongs to a tile. Below `Level::TileAt`, add `Level::Frame`:
 
-```cpp source="tmpl8-part-18/2-level/src/level.cpp#L33-L46"
+```cpp source="tmpl8-part-18/2-level/src/level.cpp#L33-L51"
 ```
 
-The two loops go through the rows, and through the columns of each row. A tile in column `x` and row `y` is drawn at `x * TileSize` and `y * TileSize`. `Frame` tells which frame of `tiles.png` belongs to the tile. An empty tile has no frame (`-1`), and `continue` skips it.
+A `switch` compares the character returned from `TileAt` with a list of `case` statements, and jumps to the one that matches. Several `case` statements can share the same code, like the three kinds of ground on the first line. Most characters always get the same frame, like the crate, which is frame 26 (the 7th tile of the 2nd row). Any other character, like a space, ends up at `default`, and gets no frame. Ground is different, because its frame depends on the tiles around it. We'll use the `GroundFrame` method (defined later) to determine the correct tile to return.
 
-Below `Draw`, add `Frame`:
+Below `Level::Frame`, add `Level::Draw`, which draws every tile of the level at its place on the screen:
 
-```cpp source="tmpl8-part-18/2-level/src/level.cpp#L48-L66"
+```cpp source="tmpl8-part-18/2-level/src/level.cpp#L53-L66"
 ```
 
-A `switch` compares a value with a list of `case`s, and jumps to the one that matches. Several `case`s can share the same code, like the three kinds of ground on the first line. Most characters always get the same frame, like the crate, which is frame 26 (the 7th tile of the 2nd row). Any other character, like a space, ends up at `default`, and gets no frame. Ground is different, because its frame depends on the tiles around it.
+The first loop goes through the rows of the level (`y`). The second loop goes through the columns of each row (`x`). A tile in column `x` and row `y` is drawn at `x * TileSize` and `y * TileSize`. It asks the `Frame` function for the frame of `tiles.png` that belongs to the tile. An empty tile has no frame (`-1`), and `continue` skips drawing it and continues to the next tile.
 
 ### Ground That Fits Together
 
-Look at the ground in the screenshot further down. The top of a piece of ground has grass on it, and the dirt below it doesn't. A piece of ground also has an edge on the left and the right side, but not between two tiles of ground next to each other. So the frame of a ground tile depends on its *neighbours*. This is called *autotiling*. You only write `#` in the level file, and the game picks the right frame.
+Look at the ground in the screenshot below. The top of a piece of ground has grass on it, and the dirt below it doesn't. A piece of ground also has an edge on the left and the right side, but not between two tiles of ground next to each other. So the frame of a ground tile depends on its *neighbours*. This is called *autotiling*. You only write `#` in the level file, and the game picks the right frame. [How to Use Tile Bitmasking to Auto-Tile Your Level Layouts](https://code.tutsplus.com/how-to-use-tile-bitmasking-to-auto-tile-your-level-layouts--cms-25673t) on Envato Tuts+ shows how to take this further, with all eight neighbours of a tile.
 
 These are the ground tiles in `tiles.png`, in the first four columns of the first eight rows:
 
-<img src="/images/cpp-fast-track-18/ground-tiles.png" alt="The ground tiles of tiles.png, enlarged: four columns and eight rows. Rows 0 to 5 have grass, sand or snow on top, rows 6 and 7 are dirt. Column 0 has an edge on both sides, column 1 on the left, column 2 on neither side, and column 3 on the right." width="692" height="674" />
+<img src="/images/cpp-fast-track-18/ground-tiles.png" alt="The ground tiles of tiles.png, enlarged: four columns and eight rows. Rows 0 to 5 have grass, sand or snow on top, rows 6 and 7 are dirt. Column 0 has an edge on both sides, column 1 on the left, column 2 on neither side, and column 3 on the right." width="692" height="674" class="screenshot pixelated" />
 
 <div class="caption">
 
@@ -393,27 +423,32 @@ The ground tiles of `tiles.png`. The column says which sides have an edge, and t
 
 </div>
 
-Below `Frame`, add `GroundFrame` and `IsGround`:
+Below `Level::Draw`, add the `Level::IsGround` method, which returns `true` if the tile at `x`, `y` is one of the ground tiles:
 
-```cpp source="tmpl8-part-18/2-level/src/level.cpp#L68-L90"
+```cpp source="tmpl8-part-18/2-level/src/level.cpp#L68-L75"
 ```
 
-The *column* of the frame depends on the left and the right neighbour. A tile with ground on neither side gets both edges (column 0), and a tile with ground on both sides gets no edges (column 2). The `?:` is the *conditional operator*. `a ? b : c` is `b` when `a` is true, and `c` when it's false. It's a short way to write an `if` and an `else` that each give a value.
+`Level::IsGround` treats the tiles outside the level to the left or right and below as ground. That way, the ground below or at the sides of the level don't get a tile with an edge in it, but instead, it looks like the ground continues past the edge of the level.
 
-The *row* depends on the tile above and below it. A tile without ground above it is the top of the ground, so it gets grass, sand or snow, and row 0, 2 or 4 for a tile that is alone, or row 1, 3 or 5 for a tile with more ground below it. A tile with ground above it is dirt. It gets row 6, or row 7 (with an edge at the bottom) when there's no ground below it.
+Below `Level::IsGround`, add the `Level::GroundFrame` method:
 
-There are 20 frames on a row of `tiles.png`, so the frame is `row * 20 + column`.
+```cpp source="tmpl8-part-18/2-level/src/level.cpp#L77-L90"
+```
 
-`IsGround` treats the tiles outside the level as ground at the sides and below it. That way, the ground at the bottom and at the ends of the level doesn't get an edge there, but looks like it goes on.
+The ground tile to pick depends on the left and the right neighbours. A tile with ground on neither side gets both edges (column 0), and a tile with ground on both sides gets no edges (column 2). The `?:` is the *conditional operator*. `a ? b : c` is `b` when `a` is true, and `c` when it's false. It's a short way to write an `if` and an `else` that each give a value. [The conditional operator](https://www.learncpp.com/cpp-tutorial/the-conditional-operator/) on Learn C++ explains it with more examples, and the [conditional operator](https://en.cppreference.com/cpp/language/operator_other#Conditional_operator) on cppreference has the details.
+
+The *row* depends on the tile above and below it. A tile without ground above it is the top of the ground, so it gets grass, sand or snow. It gets row 0, 2 or 4 when there's no ground below it either (like a floating platform), or row 1, 3 or 5 when there is more ground below it. A tile with ground above it is dirt. It gets row 6, or row 7 (with an edge at the bottom) when there's no ground below it.
+
+There are 20 frames on a row of `tiles.png`, so the frame index in the sprite is `row * 20 + column`.
 
 ### Showing the Level
 
-The play scene loads the first level, and draws it. In `play_scene.hpp`, include `level.hpp`, add a `Level` to the scene, and give the scene a constructor of its own (instead of the one in the header):
+The `PlayScene` loads the first level, and draws it. In `play_scene.hpp`, include `level.hpp`, add a `Level` member variable, and we'll move the constructor to the `play_scene.cpp` file. Change the `play_scene.hpp` file to this:
 
 ```cpp source="tmpl8-part-18/2-level/src/play_scene.hpp#L1-L22" {3,14,20}
 ```
 
-The scene owns its level, so the level is a member of the scene, and it's gone when the scene is.
+The scene owns its level, so the level becomes a member variable of the `PlayScene` class, and it's destroyed with the scene (for example, when switching back to the main menu).
 
 In `play_scene.cpp`, the constructor loads the level, and `Draw` draws it on the sky. Remove the code in `Tick` and the `#include "menu_scene.hpp"`, because the play scene doesn't go back to the title screen anymore:
 
@@ -422,15 +457,15 @@ In `play_scene.cpp`, the constructor loads the level, and `Draw` draws it on the
 
 Press <kbd>F5</kbd>, and <kbd>Enter</kbd> on the title screen:
 
-<img src="/images/cpp-fast-track-18/level.png" alt="The first part of level 1 on a light blue sky: grass-topped ground with a hole in it, a row of four crates with two coins on top, a small tree and a plant, and a higher step of ground at the right edge." width="960" height="540" class="screenshot" />
+<iframe class="embed embed-tmpl8 embed-480x270" src="/demos/cpp-fast-track-18-level/index.html" title="The title screen of Alien Jump; Enter switches to the play scene, which shows the first part of level 1" loading="lazy" allowfullscreen></iframe>
 
 <div class="caption">
 
-The first part of level 1. The rest of the level is to the right of the screen.
+The first part of level 1, after <kbd>Enter</kbd> on the title screen. The rest of the level is offscreen to the right. (Click in the demo first, so that it gets keyboard focus.)
 
 </div>
 
-Only the left part of the level fits on the screen. The rest of it is drawn too, but outside the screen, where the sprite doesn't draw anything. To see the rest, we need a camera.
+Only the left part of the level fits on the screen. The rest of it is drawn too, but outside the screen, where the sprites are clipped. To see the rest, we'll need a moving camera.
 
 ## Camera and Background
 
@@ -465,7 +500,7 @@ In `level.cpp`, include `camera.hpp` at the top:
 
 The forward declaration in `level.hpp` is enough for a parameter, but `Draw` calls the functions of the camera, so the source file needs the whole class. Now change `Draw`:
 
-```cpp source="tmpl8-part-18/3-camera/src/level.cpp#L35-L51" {1-9,14-17}
+```cpp source="tmpl8-part-18/3-camera/src/level.cpp#L55-L71" {1-9,14-17}
 ```
 
 The tiles are drawn at their position minus the position of the camera. A level can be much larger than the screen (the levels of this game are about 120 tiles wide), so `Draw` only draws the tiles that are on the screen. `left` is the tile at the left edge of the screen, and `right` the one at the right edge, which may only be partly visible. The same goes for `top` and `bottom`.
@@ -567,7 +602,7 @@ The level decides where a body can go. In `level.hpp`, include `body.hpp` instea
 
 The player's start is the `P` in the level file. At the end of `Load`, the level looks for it:
 
-```cpp source="tmpl8-part-18/4-player/src/level.cpp#L20-L39" {8-19}
+```cpp source="tmpl8-part-18/4-player/src/level.cpp#L23-L39" {5-16}
 ```
 
 The `P` isn't a tile that should be drawn, so it becomes a space.
@@ -797,7 +832,7 @@ The spikes of `tiles.png` are 16 pixels wide and 7 pixels high, at the bottom of
 
 In `Frame`, the coin and the flag switch between two frames:
 
-```cpp source="tmpl8-part-18/6-pickups/src/level.cpp#L103-L122" {4,9,11}
+```cpp source="tmpl8-part-18/6-pickups/src/level.cpp#L85-L104" {4,9,11}
 ```
 
 `flip` is 0 or 1, and changes four times per second, so a coin switches between its two frames 151 and 152, and the flag between 111 and 112.

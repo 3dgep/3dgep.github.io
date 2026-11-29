@@ -469,11 +469,11 @@ Only the left part of the level fits on the screen. The rest of it is drawn too,
 
 ## Camera and Background
 
-A *camera* decides which part of the level is on the screen. It has a position in the level, the top-left corner of the screen. Everything in the level is drawn at its position in the level minus the position of the camera. When the camera moves to the right, everything on the screen moves to the left.
+A *camera* decides which part of the level to show on the screen. It has a `position`, which is the point of the level that is shown in the top-left corner of the screen. Everything in the level is drawn at its position in the level minus the position of the camera. Moving the camera to the right is the same as drawing the whole level the same distance to the left.
 
 ### The Camera Class
 
-Add a header file `camera.hpp`. The camera is small, so all of its code is in the header:
+Add `camera.hpp` to the `src` folder. The camera is small, so all of its code is in this header:
 
 ```cpp source="tmpl8-part-18/3-camera/src/camera.hpp#L1-L34"
 ```
@@ -482,13 +482,13 @@ The camera follows a *target*, like the player. `Goal` is where the camera shoul
 
 `Follow` doesn't jump to the goal, but moves a part of the way there in every frame. With `Speed` 8, it moves 8 × `deltaTime` of the distance, which is 8/60 (about 13%) of the distance in a frame at 60 frames per second. When the target is far away, the camera moves fast, and it slows down when it gets close. That makes the camera move smoothly, instead of jerking along with every step of the player. `MoveTo` does jump to the goal right away, which is what you want at the start of a level.
 
-`X` and `Y` give the position as whole pixels, because the screen has no half pixels.
+The camera's position is stored in floating-point for smooth motion, but the `X` and `Y` member functions give the position's integral values, since tiles and entities in the level have to been draw at exact pixel coordinates.
 
 ### Drawing Through the Camera
 
-In `level.hpp`, add a forward declaration of `Camera`, and give `Draw` the camera. The scene also needs to know how large the level is, in pixels:
+In `level.hpp`, add a forward declaration of `Camera`, and give `Draw` a reference to the camera. The scene also needs to know how large the level is, in pixels:
 
-```cpp source="tmpl8-part-18/3-camera/src/level.hpp#L9-L27" {3,10,13,17-19}
+```cpp source="tmpl8-part-18/3-camera/src/level.hpp#L9-L38" {3,10,13,17-19}
 ```
 
 `ToTile` turns a position in pixels into the number of the tile at that position. `std::floor` rounds down, also for negative positions (`-0.5` becomes `-1`, the tile to the left of the level, while a cast to `int` would make it `0`).
@@ -498,25 +498,35 @@ In `level.cpp`, include `camera.hpp` at the top:
 ```cpp source="tmpl8-part-18/3-camera/src/level.cpp#L1-L6" {3}
 ```
 
-The forward declaration in `level.hpp` is enough for a parameter, but `Draw` calls the functions of the camera, so the source file needs the whole class. Now change `Draw`:
+The forward declaration of the `Camera` class in `level.hpp` is enough for a pointer or a reference being passed to a function, but `Level::Draw` needs to *use* the camera class, so the `level.cpp` needs to see the whole `Camera` class by including its header file. Now change `Level::Draw` to this:
 
 ```cpp source="tmpl8-part-18/3-camera/src/level.cpp#L55-L71" {1-9,14-17}
 ```
 
-The tiles are drawn at their position minus the position of the camera. A level can be much larger than the screen (the levels of this game are about 120 tiles wide), so `Draw` only draws the tiles that are on the screen. `left` is the tile at the left edge of the screen, and `right` the one at the right edge, which may only be partly visible. The same goes for `top` and `bottom`.
+A level can be much larger than the screen (the levels of this game are about 120 tiles wide), so `Draw` only draws the tiles that are on the screen. `left` is the tile at the left edge of the screen, and `right` the one at the right edge, which may only be partly visible. The same goes for `top` and `bottom`.
+
+A tile in column `x` and row `y` is at `x * TileSize` and `y * TileSize` in the level, but the screen shows the part of the level that is in the view of the camera. So a tile's position on the screen is its position in the level minus the position of the camera. For example, when the camera is moved 90 pixels to the right, then the tiles need to be drawn 90 pixels to the left, and if the camera is moved 50 pixels up, then the tiles need to be drawn 50 pixels down. So you can think of it like this: It's not the camera that moves, everything else just moves in the opposite direction.
 
 ### A Background That Scrolls Slower
 
-A sky in one colour looks empty. The background of each level is a strip of clouds with hills or trees below them, in the colours of its ground. It's drawn behind the level, and repeats to the left and to the right.
+A sky in one colour looks boring. The background of each level is a strip of clouds with hills or trees below them. It's drawn behind the level, and repeats to the left and to the right.
 
-The strip moves slower than the level when the camera moves. Things that are far away, like clouds, seem to move slower than things nearby when you move. That's called *parallax*, and it makes the flat background look far away.
+<img src="/images/cpp-fast-track-18/backgrounds.png" alt="The backgrounds of the three levels, enlarged, each repeated sideways with one copy outlined. level1.png has green hills and trees under light green clouds, level2.png has pale blue trees under white clouds on a light sky, and level3.png has orange hills with small cacti under an orange sky." width="912" height="340" class="screenshot pixelated" />
+
+<div class="caption">
+
+The backgrounds of the three levels, tiled like in the game. The black outline marks one copy of each image (`level1.png` and `level3.png` are 48 pixels wide, `level2.png` is 96).
+
+</div>
+
+The strip moves slower than the level when the camera moves. Things that are far away, like clouds, seem to move slower than things nearby when you move. That's called *parallax*, and it makes the flat background look far away. In games, this is called [parallax scrolling](https://en.wikipedia.org/wiki/Parallax_scrolling), and many 2D games use several layers that each move at their own speed.
 
 Add a header file `background.hpp`:
 
 ```cpp source="tmpl8-part-18/3-camera/src/background.hpp#L1-L23"
 ```
 
-The strip is a sprite with one frame. The top of each strip (in `assets/backgrounds`) is a piece of sky, so the colour of its top-left pixel is the colour of the sky of that background. The constructor takes the file of the strip, so every level can have its own background.
+The `strip` is a `Sprite` with one frame. The top of each strip (in `assets/backgrounds`) is a piece of sky, so the colour of its top-left pixel is the colour of the sky of that background. The constructor takes the file of the strip, so every level can have its own background.
 
 Add `background.cpp`, with the constructor:
 

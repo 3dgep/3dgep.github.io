@@ -588,7 +588,7 @@ Fly through level 3 with the arrow keys, and watch the background scroll slower 
 
 ## The Player
 
-Time for the star of the game, a little alien in a space helmet. It runs, falls and jumps, and it stands on the ground instead of falling through it. That's *physics*, like in [part 15](/cpp-fast-track-15-physics/), but simpler. A platformer doesn't need bouncing balls or rotation. It needs boxes that stop at walls and floors.
+Time for the star of the game, a little alien in a space helmet. It run, jumps, and falls with the force of gravity. The tiles will become colliders to keep the player from falling through the level or going where it's not supposed to. Like the *physics* in [part 15](/cpp-fast-track-15-physics/), but simpler for this game. A platformer doesn't need bouncing balls or rotation, just boxes that come to a stop when they hit a wall, a floor or a ceiling.
 
 ### A Body
 
@@ -597,55 +597,77 @@ The player and the enemies all move through the level in the same way, so they s
 ```cpp source="tmpl8-part-18/4-player/src/body.hpp#L1-L23"
 ```
 
-A body is a box, with its top-left corner at `position`. It moves with its `velocity`, in pixels per second, and it knows whether it stands on the ground. This box is called a *collider*. It's used for the collisions, and it's often a bit smaller than the sprite, which has empty space around the character.
+A body is a box, with its top-left corner at `position`. It moves with its `velocity`, in pixels per second, and it knows if it's standing on the ground. This box is called a *collider*. It's used for the collision detection, and its box often a bit smaller than the sprite (which usually has a bit of empty space around the character).
 
-`Overlaps` checks whether two boxes overlap. Two boxes overlap when each one starts before the other one ends, both on the x axis and on the y axis. If one box is completely to the left of the other one, or completely above it, they don't.
+`Body::Overlaps` checks whether the two boxes of the bodies overlap. Two boxes overlap when each one starts before the other one ends, both on the x axis and on the y axis. If one box is completely to the left of the other one, or completely above it, they don't overlap.
 
-`Body` is a `struct` instead of a `class`. They're the same, except that the members of a `struct` are `public` unless you say otherwise. A `struct` is a good fit for a group of values that other code reads and changes, like this one.
+<iframe class="embed embed-demo embed-collision-tests" src="/demos/collision-tests.html?test=bb&mtv=0" title="Drag a box over another box: the intervals of both boxes on the x and the y axis are shown next to the axes; the boxes overlap when both pairs of intervals overlap" loading="lazy" allowfullscreen></iframe>
+
+<div class="caption">
+
+Drag the blue box. Next to the axes, you see the intervals of both boxes: at the bottom on the x axis, and at the left on the y axis. An interval of the blue box turns red when it overlaps the grey one, and the boxes only overlap when both pairs do.
+
+</div>
+
+`Body` is a `struct` instead of a `class`. They're the same, except that the members of a `struct` are `public` by default. A `struct` is a good fit for a group of values that other parts of the code can read and modify directly (without needing getters and setters).
 
 ### Solid Tiles
 
-The level decides where a body can go. In `level.hpp`, include `body.hpp` instead of `template.hpp` (which `body.hpp` includes itself), and add the functions for the collisions and the start of the player:
+The level decides which tiles are solid. In `level.hpp`, replace `template.hpp` with `body.hpp` (`template.hpp` is already included in `body.hpp` so we don't need to include it twice), and add the functions for collisions and the player's start position:
 
 ```cpp source="tmpl8-part-18/4-player/src/level.hpp#L1-L44" {3,24-26,31,35,41}
 ```
 
-`IsSolid` tells whether the player can stand on a tile, and `HitBox` gives the box of a tile. `Move` moves a body through the level, and `HitsSolid` helps it. `PlayerStart` is where the player starts.
+`Level::IsSolid` tells whether the player can stand on a tile, and `Level::HitBox` gives the box of a tile. `Level::Move` moves a body through the level, and the `Level::HitsSolid` is a helper function for the collision. `Level::PlayerStart` returns the player's starting position for the level.
 
-The player's start is the `P` in the level file. At the end of `Load`, the level looks for it:
+The player's start is the `P` in the level file. Add this at the end of the `Level::Load` function:
 
 ```cpp source="tmpl8-part-18/4-player/src/level.cpp#L23-L39" {5-16}
 ```
 
-The `P` isn't a tile that should be drawn, so it becomes a space.
+The `playerStart` is set to the position of the row (`y`) and column (`x`) where the `P` character is found in the level file. The row and column is multiplied by the `TileSize` to get the start position in screen pixels.
 
-Below `TileAt`, add `IsSolid` and `HitBox`:
+The `P` just determines the player's starting position in the level: it isn't a tile that should be drawn, so it becomes a space.
+
+Below `Level::TileAt`, add the `Level::IsSolid` and `Level::HitBox` methods:
 
 ```cpp source="tmpl8-part-18/4-player/src/level.cpp#L48-L64"
 ```
 
-Ground and crates are solid. To the left and the right of the level, there's a wall, so the player can't walk out of the level. But above and below the level there's nothing, so the player can jump higher than the top of the level, and fall into a hole. `HitBox` gives the box of a tile, which is the whole tile for now.
+The player shouldn't be able to pass through the bounds of the level, so for `x` coordinates that are to the left or right of the level bounds, the `IsSolid` method returns true. But above and below the level there's nothing, so the player can jump higher than the top of the level, and fall into a hole and die, so the `y` coordinate isn't checked. Ground tiles (`'#'`, `'*'`, and `'~'`) and crates (`'B'`) are solid.
+
+The `Level::HitBox` returns the box of a level tile at position `x`, and `y`, which is just the whole tile for now. Spike traps will have a smaller hitbox, but we'll fix that later.
 
 ### Moving Through the Level
 
-At the bottom of `level.cpp`, after `IsGround`, add `HitsSolid`:
+Add the `Level::HitsSolid` method after `Level::GroundFrame` at the bottom of `level.cpp`:
 
 ```cpp source="tmpl8-part-18/4-player/src/level.cpp#L127-L142"
 ```
 
-`HitsSolid` checks the tiles under the box of the body, from the tile of its left edge to the tile of its right edge, and from its top to its bottom. The right edge of a box at x 0 with a width of 18 is at 18, which is the first pixel of the next tile. That pixel isn't part of the box, so `HitsSolid` looks at the tile of 18 − 0.01 instead.
+`HitsSolid` checks the tiles under the bounding box of the body, from the tile of its left edge to the tile of its right edge, and from its top to its bottom.
 
-Below it, add `Move`:
+We need to subtract 0.01 from the `Right()` and `Bottom()` edges because they aren't the last pixel of the box, but the first pixel *after* it. A body that stands on the ground has its `Bottom()` exactly on the top of the ground tile, so without the 0.01, it would hit the ground in every frame. (It's 0.01 and not a whole pixel, because the position of a body is a `float` that is usually somewhere between two pixels.)
 
-```cpp source="tmpl8-part-18/4-player/src/level.cpp#L144-L171"
+<img src="/images/cpp-fast-track-18/edges.png" alt="A body of 14 by 20 pixels standing on a ground tile, enlarged so that every pixel is a square. The last row of pixels of the body is row 35, in tile row 1, which is air. Its Bottom() is 36, the first row of pixels of the ground tile in tile row 2." width="908" height="412" class="screenshot" />
+
+<div class="caption">
+
+A body standing on the ground. Its last row of pixels is in tile row 1, but `Bottom()` is already in tile row 2.
+
+</div>
+
+Below it, add the `Level::Move` method:
+
+```cpp source="tmpl8-part-18/4-player/src/level.cpp#L144-L172"
 ```
 
-`Move` moves the body by its velocity, but it does that in two steps, first sideways, and then up or down. After each step, it checks whether the body is in a solid tile. If it is, the body moves back to the edge of that tile, and its velocity in that direction becomes 0. Moving right into a wall puts the right edge of the body against the left edge of the wall tile. Falling onto the ground puts the bottom of the body on the top of the ground tile, and then the body is `onGround`.
+The `Move` method moves a body by its velocity. Tt does that in two steps, first sideways, and then up or down. After each step, it checks whether the body is in a solid tile. If it is, the body moves back to the edge of that tile, and its velocity in that direction becomes 0. Moving right into a wall puts the right edge of the body against the left edge of the wall tile. Falling onto the ground puts the bottom of the body on the top of the ground tile, and then the body's `onGround` flag gets set to `true`.
 
 Why two steps? When a body moves diagonally into a corner, one check can't tell whether it hit the wall from the side or the floor from above. With two steps, the sideways step only knows about walls, and the vertical step only about floors and ceilings. A body that runs along the ground and falls a bit every frame (because of gravity) lands on the ground in the vertical step, and isn't stopped by it in the sideways step.
 
 :::note
-`Move` works as long as a body doesn't move more than a tile in one frame. A tile is 18 pixels, and the game runs at least at 30 frames per second (that's the limit in `Game::Tick`), so a body can move up to 540 pixels per second. The player never moves that fast.
+`Move` works as long as a body doesn't move more than a whole tile in one frame. A tile is 18 pixels, and the game runs at least at 30 frames per second (that's the limit in `Game::Tick`), so a body can move up to 540 pixels per second. Neither the player nor the enemies move that fast.
 :::
 
 ### The Player Class
@@ -655,87 +677,113 @@ Add a header file `player.hpp`:
 ```cpp source="tmpl8-part-18/4-player/src/player.hpp#L1-L25"
 ```
 
-The player has a body, and remembers which way it faces. `Spawn` puts it at its start.
+The player has a body, and keeps track of which way it's facing. `Spawn` puts the player at the starting position.
 
-The sprites of the characters are in `characters.png`. It has 9 frames on a row, and the first three rows are the characters of Kenney's pack, facing left. The template's `Sprite` can't draw a frame mirrored, so the next three rows have the same characters facing right. That's why the frame of a character facing right is 27 (3 rows of 9) frames further on. The last six rows have all of them upside down, which you will need for the enemies.
+The sprites of the characters are in `characters.png`. It has 9 frames on a row, and the first three rows are the characters of Kenney's pack, facing left. The template's `Sprite` can't draw a frame mirrored, so the next three rows have the same characters facing right. That's why the frame of a character facing right is 27 (3 rows of 9) frames further on. The last six rows have all of them upside down, which you will need for the enemies when they die.
 
-Add `player.cpp`, with the numbers that make the player move:
+<img src="/images/cpp-fast-track-18/characters.png" alt="The 9 by 12 frames of characters.png, enlarged, with the frame index in the top-left corner of each frame, from 0 to 107. Rows 0 to 2 (frames 0 to 26) face left: five aliens in space helmets with two frames each, a spiked ball, a crate with a face, a small orange creature, drills, small and big blue blocks, and a flying creature with wings. Rows 3 to 5 (frames 27 to 53) are the same frames facing right, and rows 6 to 8 and 9 to 11 are both of them upside down." width="839" height="923" class="screenshot pixelated" />
+
+<div class="caption">
+
+The frames of `characters.png` (enlarged). The frame of a sprite is its row × 9 + its column, so the same character facing right is always 27 frames further on.
+
+</div>
+
+Add `player.cpp`, with some constants that control how the player moves:
 
 ```cpp source="tmpl8-part-18/4-player/src/player.cpp#L1-L18"
 ```
 
-These constants are in an *unnamed namespace*. Like a `static` function, the names in an unnamed namespace can only be used in this `.cpp` file, so they never clash with names in the rest of the game. The enemies can have a `Gravity` of their own.
+These constants are in an *unnamed namespace*. Like a `static` function, the names in an unnamed namespace can only be used in this `.cpp` file, so they never clash with names in the rest of the game.
 
-Below the constants, in the same namespace, add a small helper function:
+Below the constants, in the same unnamed namespace, add this small helper function:
 
 ```cpp source="tmpl8-part-18/4-player/src/player.cpp#L20-L27"
 ```
 
-`MoveTowards` changes a value in the direction of a target, but no further than the target. It's how the player speeds up and slows down. The `}` at the end closes the unnamed namespace.
+The `MoveTowards` function changes a value in the direction of a target, but no further than the target. It's how the player speeds up and slows down.
 
-`Spawn` puts the player on its start:
+`Player::Spawn` puts the player on its starting position:
 
 ```cpp source="tmpl8-part-18/4-player/src/player.cpp#L29-L36"
 ```
 
 The body is smaller than the 24×24 sprite. The start is the top-left corner of the `P` tile, so the body is placed in the middle of that tile, with its feet on the bottom of the tile.
 
-`Tick` moves the player:
+<img src="/images/cpp-fast-track-18/body.png" alt="The green alien facing right, standing on a ground tile, enlarged so that every pixel is a square. The P tile where it starts is outlined in orange. The body, a blue box of 14 by 20 pixels, is in the middle of the P tile with its bottom on the bottom of the tile. The sprite of 24 by 24 pixels, outlined with a grey dashed line, is centred on the body with its bottom on the bottom of the body, and sticks out above and beside the tile." width="808" height="404" class="screenshot" />
+
+<div class="caption">
+
+The player on its start tile. The body (blue) is smaller than the sprite (grey), so the empty space around the alien and the edge of its helmet don't bump into walls.
+
+</div>
+
+`Player::Tick` moves the player:
 
 ```cpp source="tmpl8-part-18/4-player/src/player.cpp#L38-L59"
 ```
 
-The arrow keys, or <kbd>A</kbd> and <kbd>D</kbd>, give the direction. `KeyFor(SDLK_A)` is the key with an A on it. On a French keyboard, that's where the Q is on an English one, so the player always presses the key that says A. The player doesn't start or stop at full speed, but speeds up and slows down with an acceleration. In the air, the acceleration is lower, so the player has less control there, but not none. That's how the players of most platformers expect it to be.
+The arrow keys, or <kbd>A</kbd> and <kbd>D</kbd>, give the horizontal direction. These are *scancodes*, the positions of the keys on the keyboard, not what is printed on them (see [Scancodes and keycodes](/cpp-fast-track-14-fileio/#scancodes-and-keycodes) in part 14). The keys for moving are chosen for where they are on the keyboard, so a keyboard with a different layout has the same position.
 
-A jump only starts when the player stands on the ground, and gives the player an upward velocity (a negative y, because y goes down on the screen). Gravity pulls the velocity down a bit in every frame, until the player falls at `MaxFallSpeed`. Then `Move` moves the player through the level.
+The player doesn't start and stop instantly, but speeds up and slows down with an acceleration. In the air, the acceleration is lower, so the player has less control there, but not none. That's how the players of most platformers expect it to be.
 
-`Draw` draws the sprite:
+A jump can only start when the player is on the ground, and gives the player an upward velocity (a negative y, because y goes down on the screen). Gravity pulls the velocity down a bit in every frame, until the player falls at `MaxFallSpeed`. Then `Move` moves the player through the level and performs collision detection.
 
-```cpp source="tmpl8-part-18/4-player/src/player.cpp#L61-L69"
+`Player::Draw` draws the sprite, taking the position of the camera into account:
+
+```cpp source="tmpl8-part-18/4-player/src/player.cpp#L61-L70"
 ```
 
-The sprite is centred on the body sideways, and its bottom is at the bottom of the body, so that the feet of the alien are on the ground.
+The sprite is centred horizontally at the position of the body, and its bottom is at the bottom of the body, so that the feet of the alien are on the ground. The `x` and `y` coordinate are computed so that they represent the top-left corner where the sprite should be drawn on screen.
+
+:::caution
+You won't see the player in the game yet. Nothing spawns it, moves it or draws it until you add it to the play scene, at the end of the next section.
+:::
 
 ### Seeing the Colliders
 
-The collisions happen with boxes that you can't see, which makes them hard to check. Does the player stand on the ground, or does it float a pixel above it? It helps to show the boxes. Press <kbd>C</kbd> in the game, and the play scene draws them over everything else.
+The collisions happen with the bounding boxes that you can't see, which makes them hard to check if they are correct. Does the player stand on the ground, or does it float a pixel above it? It helps to show the boxes. In this section, we'll add some debug output to show the colliders by pressing <kbd>C</kbd> on the keyboard.
 
-In `play_scene.hpp`, include `player.hpp` and add the player, the sprite of the characters, and the collider view. The level is now level 1, with its green background:
+In `play_scene.hpp`, include `player.hpp` and add the player, the sprite of the characters, and the collider view. The level now loads level 1. Change `play_scene.hpp` to this:
 
 ```cpp source="tmpl8-part-18/4-player/src/play_scene.hpp#L1-L32" {6,22,26,28-30}
 ```
 
-`characters` has 9 frames on a row, and 12 rows. `showColliders` is `false` at the start, so the boxes only show after you press <kbd>C</kbd>.
+The `characters` sprite sheet has 9 frames on a row, and 12 rows. `showColliders` is `false` at the start, so the boxes only show after you press <kbd>C</kbd>.
 
-In `play_scene.cpp`, remove the `#include <algorithm>`. The constructor now puts the player at its start, and the camera on the player:
+In `play_scene.cpp`, remove the `#include <algorithm>`. We don't need it anymore. The constructor now puts the player at its start, and the camera moves to the player:
 
 ```cpp source="tmpl8-part-18/4-player/src/play_scene.cpp#L1-L12" {9-11}
 ```
 
-`level.Load` reads the `P` of the level, so the player's start is known after it.
+`level.Load` reads the player's starting position (`'P'`) of the level, so the player can be spawned on the right location.
 
-In `Tick`, remove the code for the arrow keys, because the player moves now, and the camera follows the player instead of `target`:
+In `PlayScene::Tick`, remove the code for the arrow keys, because the player updates it's own movement, and the camera follows the player instead of `target`:
 
 ```cpp source="tmpl8-part-18/4-player/src/play_scene.cpp#L14-L24" {3-4,6-10}
 ```
 
-<kbd>C</kbd> turns the collider view on and off. A player that falls out of the bottom of the level starts at the beginning again.
+<kbd>C</kbd> turns the collider view on and off. Since we want the physical `'C'` character to toggle the **c**olliders, (not the virtual scan code), we use the `Game::KeyFor` function to convert the <kbd>C</kbd> key to the virtual scan code. A player that falls out of the bottom of the level starts at the beginning again.
 
-In `Draw`, remove the crosshair, because there's no target anymore. Draw the player after the level, so that it's in front of it, and the colliders after that:
+`PlayScene::Draw`, remove the crosshair, because the camera follows the player now. Draw the player after the level, so that it's in front of it, and the colliders after that:
 
 ```cpp source="tmpl8-part-18/4-player/src/play_scene.cpp#L26-L33" {5-7}
 ```
 
-`characters` is the sprite with all the characters, and the player picks its own frame from it.
+`characters` is the sprite with all the characters in it, and the player picks its own frame to draw from it.
 
-Add `DrawColliders` at the bottom of the file:
+Add `PlayScene::DrawColliders` at the bottom of the file:
 
-```cpp source="tmpl8-part-18/4-player/src/play_scene.cpp#L35-L53"
+```cpp source="tmpl8-part-18/4-player/src/play_scene.cpp#L35-L54"
 ```
 
 `draw` is a *lambda*, a function without a name, that you can make inside another function. `[&]` lets it use the variables of the function around it, like `screen`, `cameraX` and `cameraY`, by reference. It draws the outline of a box, at its place on the screen. `DrawColliders` draws the solid tiles on the screen in green, and the body of the player in magenta.
 
-Press <kbd>F5</kbd>. Run, jump onto the crates, and press <kbd>C</kbd> to see the colliders:
+:::note[Why a lambda?]
+`draw` could also be a free function, but then it would need the `screen` and the position of the camera to be passed as parameters to the function, and every call would have to pass them: `draw(screen, cameraX, cameraY, level.HitBox(x, y), 0x00c000)`. The lambda captures these variables from the local scope, so each call only passes what changes for each `draw` call: the box and its colour. And because `draw` is only useful inside `DrawColliders`, it lives there, instead of adding a name to the scope of the file despite nothing else using it. See [lambda expressions](https://www.learncpp.com/cpp-tutorial/introduction-to-lambdas-anonymous-functions/) on Learn C++ for more.
+:::
+
+Press <kbd>F5</kbd> to debug the game in Visual Studio. Use the arrow keys or <kbd>A</kbd> and <kbd>D</kbd> to run, use <kbd>Space</kbd> to jump onto the crates, and press <kbd>C</kbd> to toggle the colliders:
 
 <iframe class="embed embed-tmpl8 embed-480x270" src="/demos/cpp-fast-track-18-player/index.html" title="The alien runs and jumps through level 1; C shows the solid tiles in green and the player's collider in magenta" loading="lazy" allowfullscreen></iframe>
 
@@ -747,54 +795,70 @@ Run with the arrows or <kbd>A</kbd> and <kbd>D</kbd>, and jump with <kbd>Space</
 
 ## A Better Jump
 
-The player can jump now, but try to jump over the holes and onto the crates, and you'll notice that it doesn't feel great. Sometimes you press <kbd>Space</kbd> and nothing happens. Every jump has the same height, and the alien doesn't move its legs. Players don't know *why* a game feels good or bad, but they feel it right away. Three small tricks that most platformers use make a big difference.
+The player can jump now, but try to jump over the holes and onto the crates, and you'll notice that it doesn't feel great. Sometimes you press <kbd>Space</kbd> and nothing happens unless the player is exactly on the ground. Every jump has the same height, and the alien doesn't move its legs. Players don't know *why* a game feels good or bad, but they feel it right away. Three small tricks that most platformers use make a big difference.
 
-**Coyote time.** When you run off a ledge and press jump a moment too late, the player is already in the air, so nothing happens. That feels unfair, because to you, the alien was still on the ledge. With coyote time, the player can still jump for a short time (a tenth of a second) after running off a ledge. It's named after the coyote in the cartoons, who runs off a cliff and only falls when he looks down.
+**Coyote time.** When you run off a ledge and press jump a moment too late, the player is already in the air, so nothing happens. That feels unfair, because to you, the alien was still on the ledge. With coyote time, the player can still jump for a short time (a tenth of a second) after running off a ledge. It's named after [Wile E. Coyote](https://en.wikipedia.org/wiki/Wile_E._Coyote_and_the_Road_Runner) in the cartoons, who runs off a cliff and only falls when he looks down.
 
 **A jump buffer.** When you press jump a moment *before* the player lands, nothing happens either, because the player isn't on the ground yet. A jump buffer remembers the press for a tenth of a second, and jumps as soon as the player lands.
 
 **A variable jump height.** When you let go of the jump key while the player still goes up, the upward speed is cut in half. A tap makes a small hop, and holding the key makes a high jump, so you can control how high you jump.
+
+<iframe class="embed embed-demo embed-jump-tweaks" src="/demos/jump-tweaks/index.html" title="The alien runs and jumps over two gaps. Coyote time, the jump buffer and the variable jump height can each be turned off; bars show the two timers, and a message says when a tweak saved a jump, or when a jump was missed that a tweak would have saved." loading="lazy" allowfullscreen></iframe>
+
+<div class="caption">
+
+Run with the arrows or <kbd>A</kbd> and <kbd>D</kbd>, and jump with <kbd>Space</kbd>. Jump a moment after you run off a ledge, or press jump just before you land, and the message tells you which tweak saved the jump. Turn a tweak off to feel the difference, and use slow motion to see the timers run out. (Click the demo first, so that it gets the keys.)
+
+</div>
 
 In `player.hpp`, add two timers and the time for the animation:
 
 ```cpp source="tmpl8-part-18/5-jump/src/player.hpp#L21-L27" {4-6}
 ```
 
-`coyoteTime` and `jumpBuffer` are the time that's left, in seconds. They count down to 0, and while they're above 0, they're active.
+`coyoteTime` and `jumpBuffer` are the timers, in seconds. They count down to 0, and while they're greater than 0, they're active.
 
 In `player.cpp`, add the times of coyote time and the jump buffer to the constants:
 
 ```cpp source="tmpl8-part-18/5-jump/src/player.cpp#L11-L20" {9-10}
 ```
 
-Both are a tenth of a second. That's long enough to make a late or early press count, and short enough that you don't notice it.
+Both are a tenth of a second. That's long enough to make a late or early press count, and short enough that you don't really notice it.
 
-`Spawn` resets the new members:
+`Player::Spawn` resets the new members:
 
 ```cpp source="tmpl8-part-18/5-jump/src/player.cpp#L31-L39" {8}
 ```
 
-`coyoteTime = jumpBuffer = animationTime = 0` gives all three the value 0. An assignment is also an expression with the assigned value, so the value goes from right to left through the `=`s.
+`coyoteTime = jumpBuffer = animationTime = 0` gives all three the value 0.
 
-In `Tick`, replace the jump:
+In `Player::Tick`, replace the jump:
 
 ```cpp source="tmpl8-part-18/5-jump/src/player.cpp#L54-L73" {1,4-9,11-15,19}
 ```
 
-The two timers count down. Pressing jump starts the jump buffer at 0.1 seconds, and standing on the ground keeps coyote time at 0.1 seconds. The player jumps when both are above 0, which means that jump was pressed less than 0.1 seconds ago, and the player was on the ground less than 0.1 seconds ago. In the normal case, you press jump while you stand on the ground, and both are true right away. After a jump, both timers become 0, so the same press can't make a second jump.
+The two timers count down. Pressing jump starts the jump buffer timer at `JumpBufferTime`, and standing on the ground keeps coyote timer at `CoyoteTime`. The player jumps when both are above 0, which means that jump was pressed less than 0.1 seconds ago, and the player was on the ground less than 0.1 seconds ago. In the normal case, you press jump while you stand on the ground, and both are true right away. After a jump, both timers get reset to 0, so the same press can't make a second jump.
 
-When the jump key goes up while the player still moves up (a negative y velocity), the velocity is cut in half, and gravity stops the jump sooner. The height of a jump grows with the square of its speed, so a jump that is released right away is only a quarter as high as a full one.
+When the jump key is released while the player is still moving up (`velocity.y < 0`), the velocity is cut in half, and gravity stops the jump sooner. The height of a jump grows with the square of its speed, so a jump that is released right away is only a quarter as high as a full one.
 
-At the end of `Tick`, the animation time goes up with the time of the frame.
+<img src="/images/cpp-fast-track-18/jump-heights.png" alt="A graph of the height of the player in pixels against the time since the jump in seconds. With the key held, the jump is a curve that reaches 62 pixels after 0.35 seconds and lands after 0.7 seconds. When the key is released after 0.15 seconds, the curve bends away at that moment and only reaches 46 pixels, landing after 0.55 seconds. Released after 0.05 seconds, it reaches 27 pixels and lands after 0.43 seconds." width="940" height="480" class="screenshot" />
 
-Now let the alien move its legs. Frame 0 of `characters.png` stands still, and frame 1 has one foot forward. Change `Draw`:
+<div class="caption">
 
-```cpp source="tmpl8-part-18/5-jump/src/player.cpp#L75-L90" {3-11}
+The height of a jump, with the numbers of the game. All three jumps start the same, until the key goes up (the circles). From there, the upward speed is half of what it was, and the jump bends over sooner.
+
+</div>
+
+At the end of `Tick`, the animation time goes up with the `deltaTime`.
+
+Now let the alien move its legs. Frame 0 of `characters.png` stands still, and frame 1 has one foot forward. Change `Player::Draw` to this:
+
+```cpp source="tmpl8-part-18/5-jump/src/player.cpp#L75-L91" {3-11}
 ```
 
-In the air, the alien shows frame 1. On the ground, it switches between frame 0 and 1 eight times per second while it runs. `animationTime * 8` counts up by 8 every second, and `% 2` makes that 0, 1, 0, 1, and so on.
+While in the air, the alien always shows frame 1, and on the ground, it switches between frame 0 and 1 at a speed of eight frames per second. `animationTime * 8` counts up by 8 every second, and `% 2` makes it flip between 0 and 1 (since there are only 2 frames in the animation).
 
-Press <kbd>F5</kbd>, and try to jump off the very edge of a ledge, and onto the crates:
+Press <kbd>F5</kbd> to debug the game in Visual Studio. Watch the player animate and try to play with coyote time, jump buffer, and variable jump height:
 
 <iframe class="embed embed-tmpl8 embed-480x270" src="/demos/cpp-fast-track-18-jump/index.html" title="The alien runs with a walking animation, and jumps higher when the jump key is held longer" loading="lazy" allowfullscreen></iframe>
 
@@ -922,7 +986,7 @@ The spikes are red, because they hurt. The coins are yellow, and the flag and it
 
 At the bottom of the file, add `DrawHud`:
 
-```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L143-L157"
+```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L143-L158"
 ```
 
 The HUD has a heart for each life, and below the hearts a coin with the number of coins. The number of the level is in the top-right corner. `Text::Width` gives the width of the text, so the text ends 6 pixels before the right edge of the screen.
@@ -1017,7 +1081,7 @@ It also goes up and down along a *sine wave*. `std::sin` goes smoothly from 0 up
 
 Add `Draw`:
 
-```cpp source="tmpl8-part-18/7-enemies/src/enemy.cpp#L94-L110"
+```cpp source="tmpl8-part-18/7-enemies/src/enemy.cpp#L94-L111"
 ```
 
 A walker switches between frames 18 and 19 six times per second, and a flyer flaps its wings with frames 24 and 25 eight times per second. Like the player, the frames facing right are 27 frames further on. The upside-down frames are another 54 frames further, in the bottom half of `characters.png`. The walker stands on its feet, and the flyer is centred on its body.
@@ -1357,7 +1421,7 @@ In `game.cpp`, include `SDL_events.h`:
 
 That's the header of SDL's events, which `Quit` needs. Add `Quit` at the bottom of the file:
 
-```cpp source="tmpl8-part-18/9-menus/src/game.cpp#L40-L45"
+```cpp source="tmpl8-part-18/9-menus/src/game.cpp#L40-L46"
 ```
 
 `SDL_PushEvent` puts an event in the queue of SDL, as if it came from the operating system. `SDL_EVENT_QUIT` is the event that SDL sends when you close the window, so the template ends the game in the same way.
@@ -1391,7 +1455,7 @@ Every button is drawn in the middle of the screen, with its label on it. The sel
 
 And add `ItemAt`, which finds the button under the mouse:
 
-```cpp source="tmpl8-part-18/9-menus/src/menu.cpp#L45-L53"
+```cpp source="tmpl8-part-18/9-menus/src/menu.cpp#L45-L54"
 ```
 
 The mouse isn't on a button when it's to the left or the right of the buttons, or above the first one. Otherwise, `(y - top) / Spacing` is the number of the button, but the mouse can also be in the space between two buttons, or below the last one.
@@ -1631,7 +1695,7 @@ Add `UpdateLabels`:
 
 Add `Draw`:
 
-```cpp source="tmpl8-part-18/10-settings/src/settings_scene.cpp#L74-L80"
+```cpp source="tmpl8-part-18/10-settings/src/settings_scene.cpp#L74-L81"
 ```
 
 It's the same as the `Draw` of the level picker, with SETTINGS at the top.

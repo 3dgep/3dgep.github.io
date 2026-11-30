@@ -73,7 +73,7 @@
 			<button id="bb" type="button" aria-pressed="false">box - box</button>
 			<button id="cb" type="button" aria-pressed="false">circle - box</button>
 		</div>
-		<div class="group">
+		<div class="group" id="mtv-key">
 			<span class="key"><span class="arrow-swatch"></span>MTV: how far the blue shape must move to stop overlapping</span>
 		</div>
 		<img class="made-by" src="/images/claude-logo.svg" alt="Made with Claude" title="Made with Claude" />
@@ -220,7 +220,7 @@ function draw() {
 	}
 	ctx.setLineDash([]);
 
-	if (r.push) arrow(a.x, a.y, a.x + r.push[0], a.y + r.push[1], colors['--push']);
+	if (r.push && showMtv) arrow(a.x, a.y, a.x + r.push[0], a.y + r.push[1], colors['--push']);
 
 	ctx.fillStyle = r.hit ? colors['--hit'] : colors['--text'];
 	ctx.font = '13px system-ui, sans-serif'; ctx.textBaseline = 'top';
@@ -257,6 +257,9 @@ for (const id of ['cc', 'bb', 'cb']) document.getElementById(id).addEventListene
 
 // ?test=cc, bb or cb shows one test only (without the buttons to choose)
 const params = new URLSearchParams(location.search);
+// ?mtv=0 leaves out the MTV (the arrow and its key), for a page that only needs the overlap test
+const showMtv = params.get('mtv') !== '0';
+if (!showMtv) document.getElementById('mtv-key').hidden = true;
 if (['cc', 'bb', 'cb'].includes(params.get('test'))) {
 	setMode(params.get('test'));
 	document.getElementById('tests').hidden = true;

@@ -136,6 +136,8 @@
 /* Part 16: the line - circle and line - box tests. */
 .sl-markdown-content iframe.embed-line-tests { aspect-ratio: auto; height: 460px; min-height: 0; }
 .sl-markdown-content iframe.embed-sight-test { aspect-ratio: auto; height: 580px; min-height: 0; }
+/* Part 18: the jump tweaks, with the level on top and the toggles below. */
+.sl-markdown-content iframe.embed-jump-tweaks { aspect-ratio: auto; height: 420px; min-height: 0; }
 .sl-markdown-content iframe.embed-turn-towards { aspect-ratio: auto; height: 500px; min-height: 0; }
 /* Part 17: the sound wave and where a sound is heard. */
 .sl-markdown-content iframe.embed-sound-wave { aspect-ratio: auto; height: 480px; min-height: 0; }

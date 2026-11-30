@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Jump Tweaks</title>
+<style>
+	:root {
+		--bg: #0f1218;
+		--panel: #171b24;
+		--border: #2c3342;
+		--text: #d6dae3;
+		--muted: #8b93a5;
+		--accent: #7aa2f7;
+		--input: #1c2130;
+		color-scheme: dark;
+	}
+	:root[data-theme='light'] {
+		--bg: #f7f8fa;
+		--panel: #ffffff;
+		--border: #d5d9e2;
+		--text: #23262e;
+		--muted: #5d6474;
+		--accent: #2f5bd3;
+		--input: #eef0f5;
+		color-scheme: light;
+	}
+	* { box-sizing: border-box; }
+	[hidden] { display: none !important; }
+	html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+	#app { display: flex; flex-direction: column; height: 100%; }
+	#view { position: relative; flex: 1; min-height: 0; background: #7ff0a5; }
+	canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; }
+	#focus {
+		position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+		background: rgba(10, 12, 18, 0.45); color: #fff; font-size: 16px; cursor: pointer; user-select: none;
+	}
+	#focus span { background: rgba(10, 12, 18, 0.75); padding: 8px 14px; border-radius: 6px; }
+	#bar {
+		display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
+		padding: 6px 8px; border-top: 1px solid var(--border); background: var(--panel);
+	}
+	.group { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+	.group > span { color: var(--muted); margin-right: 2px; }
+	button {
+		font: inherit; color: var(--text); background: var(--input); border: 1px solid var(--border);
+		border-radius: 5px; padding: 3px 8px; cursor: pointer; user-select: none;
+	}
+	button:hover { border-color: var(--accent); }
+	button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+	button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+	button[aria-pressed='false'] { color: var(--muted); text-decoration: line-through; }
+	#touch { display: none; gap: 6px; }
+	#touch button { min-width: 44px; min-height: 36px; font-size: 16px; text-decoration: none; color: var(--text); }
+	@media (pointer: coarse) { #touch { display: flex; } }
+	/* A small signature at the right end of the bar: this demo was made with Claude. */
+	.made-by { margin-left: auto; flex: none; width: 18px; height: 18px; opacity: 0.35; transition: opacity 0.3s; }
+	.made-by:hover { opacity: 0.9; }
+</style>
+</head>
+<body>
+<div id="app">
+	<div id="view">
+		<canvas id="canvas" role="img"
+			aria-label="The alien of Alien Jump runs and jumps over two gaps. Bars show the coyote time and the jump buffer, and a message tells when a tweak saved a jump, or when a jump was missed that a tweak would have saved."></canvas>
+		<div id="focus"><span>Click to play</span></div>
+	</div>
+	<div id="bar">
+		<div class="group">
+			<span>tweaks</span>
+			<button id="coyote" type="button" aria-pressed="true">coyote time</button>
+			<button id="buffer" type="button" aria-pressed="true">jump buffer</button>
+			<button id="variable" type="button" aria-pressed="true">variable height</button>
+		</div>
+		<div class="group">
+			<button id="slow" type="button" aria-pressed="false">slow motion</button>
+		</div>
+		<div class="group" id="touch">
+			<button id="t-left" type="button" aria-label="run left">◀</button>
+			<button id="t-right" type="button" aria-label="run right">▶</button>
+			<button id="t-jump" type="button" aria-label="jump">jump</button>
+		</div>
+		<img class="made-by" src="/images/claude-logo.svg" alt="Made with Claude" title="Made with Claude" />
+	</div>
+</div>
+<script>
+'use strict';
+// The player of Alien Jump (step 5 of Part 18), with the same numbers, in a small level with two gaps and a platform.
+// Each of the three tweaks can be turned off, to feel the difference.
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const T = 18;
+const rows = [
+	'                        ',
+	'                        ',
+	'                        ',
+	'                        ',
+	'                        ',
+	'                        ',
+	'          ####          ',
+	'          ####          ',
+	'#######   ####   #######',
+	'#######   ####   #######',
+];
+const COLS = rows[0].length, ROWS = rows.length, LW = COLS * T, LH = ROWS * T;
+const start = { x: 2 * T, y: 7 * T };
+
+const RunSpeed = 120, Acceleration = 900, AirAcceleration = 500, Gravity = 1000, JumpSpeed = 360, MaxFallSpeed = 400;
+const CoyoteTime = 0.1, JumpBufferTime = 0.1, Step = 1 / 60;
+
+const tweaks = { coyote: true, buffer: true, variable: true };
+let slow = false;
+
+const images = {};
+let loaded = 0;
+for (const [k, src] of [['tiles', 'tiles.png'], ['characters', 'characters.png'], ['background', 'background.png']]) {
+	const img = new Image();
+	img.onload = () => { loaded++; };
+	img.src = src;
+	images[k] = img;
+}
+
+// ---- The level ----
+const tileAt = (x, y) => (x < 0 || x >= COLS || y < 0 || y >= ROWS ? ' ' : rows[y][x]);
+const isSolid = (x, y) => x < 0 || x >= COLS || tileAt(x, y) === '#';
+const isGround = (x, y) => x < 0 || x >= COLS || y >= ROWS || tileAt(x, y) === '#';
+function groundFrame(x, y) {
+	const left = isGround(x - 1, y), right = isGround(x + 1, y);
+	const column = left ? (right ? 2 : 3) : (right ? 1 : 0);
+	const above = isGround(x, y - 1), below = isGround(x, y + 1);
+	const row = above ? (below ? 6 : 7) : (below ? 1 : 0);
+	return row * 20 + column;
+}
+const toTile = (p) => Math.floor(p / T);
+function hitsSolid(b) {
+	const l = toTile(b.x), r = toTile(b.x + b.w - 0.01), t = toTile(b.y), bt = toTile(b.y + b.h - 0.01);
+	for (let y = t; y <= bt; y++)
+		for (let x = l; x <= r; x++)
+			if (isSolid(x, y)) return true;
+	return false;
+}
+function move(b, dt) {
+	b.x += b.vx * dt;
+	if (hitsSolid(b)) {
+		b.x = b.vx > 0 ? toTile(b.x + b.w) * T - b.w : (toTile(b.x) + 1) * T;
+		b.vx = 0;
+	}
+	b.onGround = false;
+	b.y += b.vy * dt;
+	if (hitsSolid(b)) {
+		if (b.vy > 0) { b.y = toTile(b.y + b.h) * T - b.h; b.onGround = true; }
+		else b.y = (toTile(b.y) + 1) * T;
+		b.vy = 0;
+	}
+}
+
+// ---- The player ----
+let body, facingRight, coyote, buffer, animationTime;
+let sinceGround, sincePress, wasOnGround, jumpStartY, peakY, trail, jumps;
+function spawn() {
+	body = { x: start.x + (T - 14) / 2, y: start.y + T - 20, w: 14, h: 20, vx: 0, vy: 0, onGround: false };
+	facingRight = true;
+	coyote = buffer = animationTime = 0;
+	sinceGround = 0; sincePress = Infinity; wasOnGround = true; jumpStartY = null; peakY = null;
+	trail = []; jumps = [];
+}
+spawn();
+
+let message = { text: 'Run off a ledge and jump a moment too late, or press jump just before you land.', color: 'info', time: 0 };
+function say(text, color) { message = { text, color, time: 0 }; }
+const ms = (s) => `${Math.round(s * 1000)} ms`;
+
+// ---- Input ----
+const down = new Set();
+let pressed = new Set(), released = new Set();
+const keyOf = (e) => {
+	switch (e.code) {
+		case 'ArrowLeft': case 'KeyA': return 'left';
+		case 'ArrowRight': case 'KeyD': return 'right';
+		case 'Space': case 'ArrowUp': case 'KeyW': return 'jump';
+	}
+	return null;
+};
+function press(k) { if (!down.has(k)) { down.add(k); pressed.add(k); } }
+function release(k) { if (down.has(k)) { down.delete(k); released.add(k); } }
+addEventListener('keydown', (e) => { const k = keyOf(e); if (!k) return; e.preventDefault(); if (!e.repeat) press(k); });
+addEventListener('keyup', (e) => { const k = keyOf(e); if (!k) return; e.preventDefault(); release(k); });
+addEventListener('blur', () => { for (const k of [...down]) release(k); });
+for (const [id, k] of [['t-left', 'left'], ['t-right', 'right'], ['t-jump', 'jump']]) {
+	const b = document.getElementById(id);
+	b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); press(k); });
+	b.addEventListener('pointerup', () => release(k));
+	b.addEventListener('pointercancel', () => release(k));
+}
+
+// The demo only plays while it has the focus, so that the keys don't scroll the page or move a player you can't see.
+const focusOverlay = document.getElementById('focus');
+function updateFocus() { focusOverlay.hidden = document.hasFocus(); }
+addEventListener('focus', updateFocus);
+addEventListener('blur', updateFocus);
+focusOverlay.addEventListener('click', () => { window.focus(); canvas.focus?.(); updateFocus(); });
+updateFocus();
+
+for (const id of ['coyote', 'buffer', 'variable']) {
+	const b = document.getElementById(id);
+	b.addEventListener('click', () => {
+		tweaks[id] = !tweaks[id];
+		b.setAttribute('aria-pressed', String(tweaks[id]));
+		b.blur(); window.focus();
+	});
+}
+const slowButton = document.getElementById('slow');
+slowButton.addEventListener('click', () => { slow = !slow; slowButton.setAttribute('aria-pressed', String(slow)); slowButton.blur(); window.focus(); });
+
+// ---- One step of the game, like Player::Tick ----
+function tick(dt) {
+	let direction = 0;
+	if (down.has('left')) direction -= 1;
+	if (down.has('right')) direction += 1;
+	const acceleration = body.onGround ? Acceleration : AirAcceleration;
+	const target = direction * RunSpeed, step = acceleration * dt;
+	body.vx = body.vx < target ? Math.min(body.vx + step, target) : Math.max(body.vx - step, target);
+	if (direction !== 0) facingRight = direction > 0;
+
+	const jumpPressed = pressed.has('jump'), jumpReleased = released.has('jump');
+	pressed.clear(); released.clear();
+
+	// The timers of the game. With a tweak off, its timer is never above 0 after the frame that set it.
+	buffer = jumpPressed ? JumpBufferTime : buffer - dt;
+	coyote = body.onGround ? CoyoteTime : coyote - dt;
+	const wants = jumpPressed || (tweaks.buffer && buffer > 0);
+	const can = body.onGround || (tweaks.coyote && coyote > 0);
+	if (jumpPressed) sincePress = 0;
+
+	if (wants && can) {
+		if (!body.onGround) say(`Saved by coyote time: jump pressed ${ms(sinceGround)} after running off the ledge.`, 'good');
+		else if (!jumpPressed) say(`Saved by the jump buffer: jump pressed ${ms(sincePress)} before landing.`, 'good');
+		else say('A jump.', 'info');
+		body.vy = -JumpSpeed;
+		buffer = coyote = 0;
+		sincePress = Infinity;
+		jumpStartY = body.y + body.h; peakY = jumpStartY;
+	} else if (jumpPressed && !body.onGround) {
+		if (!tweaks.coyote && sinceGround < CoyoteTime && body.vy >= 0)
+			say(`Missed: jump pressed ${ms(sinceGround)} after running off the ledge. Coyote time would have caught it.`, 'bad');
+	}
+	if (jumpReleased && body.vy < 0 && tweaks.variable) body.vy *= 0.5;
+
+	body.vy = Math.min(body.vy + Gravity * dt, MaxFallSpeed);
+	move(body, dt);
+	animationTime += dt;
+
+	if (body.onGround) {
+		if (!wasOnGround && sincePress < JumpBufferTime && !tweaks.buffer)
+			say(`Missed: jump pressed ${ms(sincePress + dt)} before landing. The jump buffer would have caught it.`, 'bad');
+		if (!wasOnGround && jumpStartY !== null) {
+			jumps.push({ height: jumpStartY - peakY, time: 0 });
+			if (jumps.length > 3) jumps.shift();
+			jumpStartY = null;
+		}
+		sinceGround = 0;
+	} else {
+		sinceGround += dt;
+	}
+	sincePress += dt;
+	if (jumpStartY !== null) peakY = Math.min(peakY, body.y + body.h);
+	wasOnGround = body.onGround;
+
+	trail.push({ x: body.x + body.w / 2, y: body.y + body.h, ground: body.onGround });
+	if (trail.length > 150) trail.shift();
+
+	if (body.y > LH + 60) { spawn(); say('Fell in. Try again!', 'info'); }
+	message.time += dt;
+	for (const j of jumps) j.time += dt;
+}
+
+// ---- Drawing ----
+let W = 1, H = 1, DPR = 1;
+function resize() {
+	const r = canvas.getBoundingClientRect();
+	W = Math.max(1, r.width); H = Math.max(1, r.height); DPR = window.devicePixelRatio || 1;
+	canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+}
+new ResizeObserver(resize).observe(canvas);
+
+const theme = () => {
+	try {
+		const t = window.parent !== window && window.parent.document.documentElement.dataset.theme;
+		if (t === 'light' || t === 'dark') return t;
+	} catch {}
+	return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+};
+function applyTheme() { document.documentElement.dataset.theme = theme(); }
+try {
+	if (window.parent !== window) new MutationObserver(applyTheme).observe(window.parent.document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+} catch {}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+applyTheme();
+
+const HUD = 34; // room for the message and the timers above the level, in level pixels
+function draw() {
+	ctx.setTransform(1, 0, 0, 1, 0, 0);
+	ctx.imageSmoothingEnabled = false;
+	ctx.fillStyle = '#7ff0a5';
+	ctx.fillRect(0, 0, canvas.width, canvas.height);
+	if (loaded < 3) return;
+	const s = Math.min(canvas.width / LW, canvas.height / (LH + HUD));
+	const ox = Math.round((canvas.width - LW * s) / 2), oy = Math.round(canvas.height - LH * s);
+	ctx.setTransform(s, 0, 0, s, ox, oy);
+	ctx.imageSmoothingEnabled = false;
+
+	// the background repeats sideways, along the bottom of the level, and the level is drawn over it
+	const bg = images.background;
+	for (let x = Math.floor(-ox / s / bg.width) * bg.width - bg.width; x < LW + canvas.width / s; x += bg.width)
+		ctx.drawImage(bg, x, LH - bg.height);
+	// beyond the sides of the level (when the demo is wider than it), the ground at its ends goes on
+	const extra = Math.ceil(ox / s / T);
+	for (let y = 0; y < ROWS; y++)
+		for (let x = -extra; x < COLS + extra; x++)
+			if (tileAt(Math.max(0, Math.min(COLS - 1, x)), y) === '#') {
+				const f = groundFrame(Math.max(0, Math.min(COLS - 1, x)), y);
+				ctx.drawImage(images.tiles, (f % 20) * T, Math.floor(f / 20) * T, T, T, x * T, y * T, T, T);
+			}
+
+	// the trail of the feet: dots in the air
+	for (let i = 0; i < trail.length; i += 2) {
+		const p = trail[i];
+		if (p.ground) continue;
+		ctx.globalAlpha = 0.25 + 0.6 * (i / trail.length);
+		ctx.fillStyle = '#1d3b8f';
+		ctx.fillRect(p.x - 0.75, p.y - 0.75, 1.5, 1.5);
+	}
+	ctx.globalAlpha = 1;
+
+	// the alien, like Player::Draw in step 5
+	let frame = 0;
+	if (!body.onGround) frame = 1;
+	else if (body.vx !== 0) frame = Math.floor(animationTime * 8) % 2;
+	if (facingRight) frame += 27;
+	const sx = Math.floor(body.x + body.w / 2) - 12, sy = Math.floor(body.y + body.h) - 24;
+	ctx.drawImage(images.characters, (frame % 9) * 24, Math.floor(frame / 9) * 24, 24, 24, sx, sy, 24, 24);
+
+	// the HUD, in screen pixels
+	ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+	const px = Math.max(12, Math.min(15, W / 48));
+	ctx.font = `${px}px system-ui, -apple-system, 'Segoe UI', sans-serif`;
+	ctx.textBaseline = 'middle';
+	const pad = 10;
+	// the message
+	const colors = { good: '#0b6b2e', bad: '#b3261e', info: '#1b2233' };
+	const fade = message.color === 'info' && message.time > 4 ? Math.max(0, 1 - (message.time - 4)) : 1;
+	if (fade > 0) {
+		ctx.globalAlpha = fade;
+		const tw = ctx.measureText(message.text).width;
+		ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+		roundRect(pad - 6, pad - 2, Math.min(tw, W - 2 * pad) + 12, px + 10, 5); ctx.fill();
+		ctx.fillStyle = colors[message.color];
+		ctx.fillText(message.text, pad, pad + px / 2 + 3, W - 2 * pad);
+		ctx.globalAlpha = 1;
+	}
+	// the timers
+	const by = pad + px + 18, bw = Math.min(140, W / 5), bh = 8;
+	const x2 = timer('coyote time', coyote, tweaks.coyote, pad, by, bw, bh) + 24;
+	timer('jump buffer', buffer, tweaks.buffer, x2, by, bw, bh);
+	// the heights of the last jumps
+	if (jumps.length) {
+		const text = 'jump heights: ' + jumps.map((j) => `${Math.round(j.height)} px`).join(', ');
+		ctx.fillStyle = '#1b2233';
+		ctx.textAlign = 'right';
+		ctx.fillText(text, W - pad, by + bh / 2);
+		ctx.textAlign = 'left';
+	}
+}
+function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+// A timer as a bar that is full at 0.1 seconds. Returns where the bar ends.
+function timer(label, value, on, x, y, w, h) {
+	ctx.fillStyle = on ? '#1b2233' : 'rgba(27, 34, 51, 0.45)';
+	ctx.fillText(on ? label : label + ' (off)', x, y + h / 2);
+	const lx = x + ctx.measureText(label + (on ? '' : ' (off)')).width + 8;
+	ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+	roundRect(lx, y, w, h, 3); ctx.fill();
+	const f = on ? Math.max(0, Math.min(1, value / 0.1)) : 0;
+	if (f > 0) { ctx.fillStyle = '#2f5bd3'; roundRect(lx, y, w * f, h, 3); ctx.fill(); }
+	return lx + w;
+}
+
+let last = performance.now(), acc = 0;
+function frame(now) {
+	let dt = Math.min(0.1, (now - last) / 1000);
+	last = now;
+	if (!document.hasFocus()) { pressed.clear(); released.clear(); }
+	else {
+		acc += slow ? dt / 4 : dt;
+		while (acc >= Step) { tick(Step); acc -= Step; }
+	}
+	draw();
+	requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

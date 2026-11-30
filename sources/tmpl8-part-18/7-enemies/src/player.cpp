@@ -42,9 +42,9 @@ namespace Tmpl8
     {
         // Running: speed up towards the run speed in the direction of the keys, or slow down to a stop.
         float direction = 0;
-        if (game.GetKey(SDL_SCANCODE_LEFT) || game.GetKey(game.KeyFor(SDLK_A)))
+        if (game.GetKey(SDL_SCANCODE_LEFT) || game.GetKey(SDL_SCANCODE_A))
             direction -= 1;
-        if (game.GetKey(SDL_SCANCODE_RIGHT) || game.GetKey(game.KeyFor(SDLK_D)))
+        if (game.GetKey(SDL_SCANCODE_RIGHT) || game.GetKey(SDL_SCANCODE_D))
             direction += 1;
         const float acceleration = body.onGround ? Acceleration : AirAcceleration;
         body.velocity.x = MoveTowards(body.velocity.x, direction * RunSpeed, acceleration * deltaTime);
@@ -53,9 +53,9 @@ namespace Tmpl8
 
         // Jumping: a jump that is pressed a moment before landing, or a moment after running off a ledge, still counts.
         const bool jumpPressed = game.GetKeyPressed(SDL_SCANCODE_SPACE) || game.GetKeyPressed(SDL_SCANCODE_UP) ||
-                                 game.GetKeyPressed(game.KeyFor(SDLK_W));
+                                 game.GetKeyPressed(SDL_SCANCODE_W);
         const bool jumpReleased = game.GetKeyReleased(SDL_SCANCODE_SPACE) || game.GetKeyReleased(SDL_SCANCODE_UP) ||
-                                  game.GetKeyReleased(game.KeyFor(SDLK_W));
+                                  game.GetKeyReleased(SDL_SCANCODE_W);
         jumpBuffer = jumpPressed ? JumpBufferTime : jumpBuffer - deltaTime;
         coyoteTime = body.onGround ? CoyoteTime : coyoteTime - deltaTime;
         if (jumpBuffer > 0 && coyoteTime > 0)

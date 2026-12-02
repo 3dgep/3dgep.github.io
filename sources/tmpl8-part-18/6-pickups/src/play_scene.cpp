@@ -22,26 +22,32 @@ namespace Tmpl8
         state = State::Playing;
     }
 
-    void PlayScene::Tick(float deltaTime)
+    void PlayScene::Die()
     {
-        if (game.GetKeyPressed(game.KeyFor(SDLK_C)))
-            showColliders = !showColliders;
-
-        level.Tick(deltaTime);
         if (state != State::Playing)
+            return;
+        state = State::Dying;
+        waitTime = 1.5f;
+        lives--;
+    }
+
+    void PlayScene::AfterWait()
+    {
+        if (state == State::Dying)
         {
-            waitTime -= deltaTime;
-            if (waitTime <= 0)
-                AfterWait();
+            if (lives == 0)
+            {
+                game.ChangeScene(std::make_unique<MenuScene>(game));
+                return;
+            }
+            coins = coinsAtStart; // the coins of this level come back
+        }
+        else if (++levelNumber > LevelCount)
+        {
+            game.ChangeScene(std::make_unique<MenuScene>(game));
             return;
         }
-
-        player.Tick(game, level, deltaTime);
-        TouchTiles();
-        // Falling out of the bottom of the level.
-        if (player.GetBody().position.y > level.Height())
-            Die();
-        camera.Follow(player.GetBody().position, level.Size(), deltaTime);
+        StartLevel();
     }
 
     // What the player touches: coins, spikes or the flag.
@@ -71,32 +77,26 @@ namespace Tmpl8
         }
     }
 
-    void PlayScene::Die()
+    void PlayScene::Tick(float deltaTime)
     {
-        if (state != State::Playing)
-            return;
-        state = State::Dying;
-        waitTime = 1.5f;
-        lives--;
-    }
+        if (game.GetKeyPressed(game.KeyFor(SDLK_C)))
+            showColliders = !showColliders;
 
-    void PlayScene::AfterWait()
-    {
-        if (state == State::Dying)
+        level.Tick(deltaTime);
+        if (state != State::Playing)
         {
-            if (lives == 0)
-            {
-                game.ChangeScene(std::make_unique<MenuScene>(game));
-                return;
-            }
-            coins = coinsAtStart; // the coins of this level come back
-        }
-        else if (++levelNumber > LevelCount)
-        {
-            game.ChangeScene(std::make_unique<MenuScene>(game));
+            waitTime -= deltaTime;
+            if (waitTime <= 0)
+                AfterWait();
             return;
         }
-        StartLevel();
+
+        player.Tick(game, level, deltaTime);
+        TouchTiles();
+        // Falling out of the bottom of the level.
+        if (player.GetBody().position.y > level.Height())
+            Die();
+        camera.Follow(player.GetBody().position, level.Size(), deltaTime);
     }
 
     void PlayScene::Draw(Surface& screen)

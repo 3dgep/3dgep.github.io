@@ -878,95 +878,113 @@ Now it's time to make it a game, with something to collect, something to avoid, 
 
 ### Hit Boxes
 
-The coins, the spikes and the flag aren't solid, so `Move` doesn't stop the player at them. Instead, the play scene checks which of these tiles the player touches. But a tile of spikes is mostly empty, because the spikes are only at its bottom. Losing a life by touching the empty part above them would feel unfair. And a coin is smaller than its tile too. So each tile gets a *hit box*, the part of the tile that the player touches.
+The coins, spikes and the flag aren't solid, so `Level::Move` doesn't stop the player from moving through them. Instead, the `PlayScene` checks which of these tiles the player touches. But, unlike the ground tiles, the spike sprites only fill the lower half of the tile. Losing a life by touching the empty part above them would feel unfair. And a coin sprite is much smaller than its tile too. So each of these tiles gets a smaller *hit box* that only covers the part of the tile that the player touches.
 
-In `level.hpp`, add `Tick` and `SetTile`, and the time for the animated tiles:
+In `level.hpp`, add the `Tick` and `SetTile` methods, and a timer (`time`) for the animated sprites:
 
 ```cpp source="tmpl8-part-18/6-pickups/src/level.hpp#L18-L45" {4,8,27}
 ```
 
-The coins spin, and the flag waves, so the level keeps track of the time. At the end of `Load`, the time starts at 0 again:
+The coins spin, and the flag waves, so the level keeps track of the `time` and is updated by `deltaTime` in the `Level::Tick` function. At the end of `Load`, the time starts at 0 again:
 
 ```cpp source="tmpl8-part-18/6-pickups/src/level.cpp#L31-L40" {9}
 ```
 
-That way, the animations start at the beginning in every level.
+This way, the animations are restarted at the beginning of every level new level.
 
-Below `TileAt`, add `SetTile`, which the scene uses to remove a coin that the player collected:
+Below `Level::TileAt`, add the `Level::SetTile` method, which the scene uses to remove a coin that the player collected:
 
 ```cpp source="tmpl8-part-18/6-pickups/src/level.cpp#L49-L53"
 ```
 
-Like `TileAt`, it checks that the tile is in the level. A tile outside the level isn't changed.
+Like `Level::TileAt`, it first checks that the `x`, and `y` coordinates are in the level. A tile outside the level is ignored.
 
-Change `HitBox`. The spikes and the coins get a smaller box:
+Change the `Level::HitBox` method. The spikes (`'^'`)and the coins (`'C'`) get smaller hit boxes:
 
 ```cpp source="tmpl8-part-18/6-pickups/src/level.cpp#L64-L83" {1-2,8-18}
 ```
 
-The spikes of `tiles.png` are 16 pixels wide and 7 pixels high, at the bottom of their tile. `box.position += vec2(1, 11)` moves the box 1 pixel to the right and 11 pixels down. A `case` without a `break` would go on with the code of the next `case`, so every `case` ends with a `break`.
+The spikes of `tiles.png` are 16 pixels wide and 7 pixels high, at the bottom of their tile. `box.position += vec2(1, 11)` moves the box 1 pixel to the right and 11 pixels down.
 
 In `Frame`, the coin and the flag switch between two frames:
 
 ```cpp source="tmpl8-part-18/6-pickups/src/level.cpp#L85-L104" {4,9,11}
 ```
 
-`flip` is 0 or 1, and changes four times per second, so a coin switches between its two frames 151 and 152, and the flag between 111 and 112.
+`flip` is either 0 or 1, and changes at a rate of 4 Frames Per Second (FPS), so a coin switches between its two frames 151 and 152, and the flag between 111 and 112.
+
+<img src="/images/cpp-fast-track-18/tiles.png" alt="The 20 by 9 tiles of tiles.png, enlarged, with the row and column numbers. The two frames of the flag F are in row 5, columns 11 and 12 (frames 111 and 112), and the two frames of the coin C are in row 7, columns 11 and 12 (frames 151 and 152). The other tiles that the level uses are labelled with their character, and the rest are dimmed." width="749" height="371" class="screenshot pixelated" />
+
+<div class="caption">
+
+The tiles of `tiles.png` again (enlarged). The two frames of the flag `F` are in row 5 (frames 111 and 112), and the two frames of the coin `C` are in row 7 (frames 151 and 152), both in columns 11 and 12.
+
+</div>
 
 ### Lives, Coins and Levels
 
 The play scene keeps the score, and goes through the levels. Change `play_scene.hpp`:
 
-```cpp source="tmpl8-part-18/6-pickups/src/play_scene.hpp#L1-L49" {13,17,24,26-30,39,42-47}
+```cpp source="tmpl8-part-18/6-pickups/src/play_scene.hpp#L1-L49" {17,24,26-30,39,42-47}
 ```
 
-`LevelCount` is the number of levels in the `levels` folder. `State` says what the scene is doing. While the player plays, the state is `Playing`. After dying, the state is `Dying` for a moment, and the player blinks before the level starts again. After the flag, the state is `Finished` for a moment, before the next level starts. `waitTime` is how much longer that moment lasts.
+`LevelCount` is the number of levels in the `assets/levels` folder. The `State` enum says what the scene is doing. While the player plays, the state is `State::Playing`. After dying, the state is `State::Dying` for a moment, and the player sprite blinks before the level starts again. After touching the flag, the state is `State::Finished` for a moment, before the next level starts. `waitTime` is how much time the game waits in the `State::Dying` and `State::Finished` states.
 
-`enum class` is a *scoped enumeration*. Its values are written as `State::Playing` instead of just `Playing`, so they can't clash with other names, and a `State` can't be mixed up with an `int` by accident.
+`enum class` is a *scoped enumeration*. Its values are written as `State::Playing` instead of just `Playing`, so they can't clash with other names, and, unlike *unscoped enumerations*, `State` can't be implicitly converted to an `int` by accident.
 
 `icons` is a second sprite of `tiles.png`, for the heart and the coin at the top of the screen. It's a separate sprite, because the level changes the frame of its own `tiles` sprite all the time.
 
-In `play_scene.cpp`, include `menu_scene.hpp` (the game goes back to the title screen when it's over) and `<format>`. The level now starts in a function of its own, so that the scene can start a level again, or start the next one. The constructor only calls it:
+<img src="/images/cpp-fast-track-18/play-scene-tiles.png" alt="The 20 by 9 tiles of tiles.png, enlarged, with the row and column numbers. Only two tiles are highlighted, and the others are dimmed: the red heart in row 2, column 4, labelled 44, and the coin in row 7, column 11, labelled 151." width="749" height="349" class="screenshot pixelated" />
+
+<div class="caption">
+
+The frames of `tiles.png` that the `icons` sprite draws (enlarged): the heart (frame 44) for each life, and the coin (frame 151) in front of the number of coins.
+
+</div>
+
+In `play_scene.cpp`, include `menu_scene.hpp` (the game goes back to the main menu screen when it's game over) and `<format>` which is used to format the level file to load. The level now starts in a function of its own, so that the scene can start a level again, or start the next one. The constructor only calls it:
 
 ```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L1-L13" {4,6,12}
 ```
 
-Below the constructor, add `StartLevel`:
+Below the constructor, add `PlayScene::StartLevel`:
 
 ```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L15-L23" {1-4,7-9}
 ```
 
-`std::format` makes a string from a pattern, and puts the values into the `{}`s. For level 2, `std::format("assets/levels/level{}.txt", levelNumber)` makes `"assets/levels/level2.txt"`. Every level has its own background too, so `StartLevel` makes a new `Background` with the strip of the level, and assigns it to `background`. A `Sprite` shares its image, so that copy is cheap.
+`std::format` makes a string from a pattern, and puts the values into the `{}`s. For `levelNumber` 2, `std::format("assets/levels/level{}.txt", levelNumber)` makes `"assets/levels/level2.txt"`. Every level has its own background too, so `StartLevel` makes a new `Background` with the background strip of the level, and assigns it to `background`.
 
-`coinsAtStart` remembers how many coins the player had when the level started. When the player dies, the coins of the level come back, and so does the count.
+`coinsAtStart` remembers how many coins the player had when completing the previous level. When the player dies, the coins are reset to the number of coins the player had when starting the level.
 
-Change `Tick`:
+`PlayScene::Tick` is going to use three new functions: `PlayScene::Die`, `PlayScene::AfterWait` and `PlayScene::TouchTiles`. Add them first, between the `PlayScene::StartLevel` and `PlayScene::Tick` methods.
 
-```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L25-L45" {6-13,16-17,19}
+Below `PlayScene::StartLevel`, add `PlayScene::Die`:
+
+```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L25-L32"
 ```
 
-The level ticks all the time, so the coins keep spinning. While the scene waits, after dying or after the flag, the player doesn't move, and `AfterWait` is called when the wait is over. Falling out of the level now costs a life.
+The player can only die while playing. Without that check, a player who falls in between two spike tiles in the same frame would lose two lives!
 
-Below `Tick`, add `TouchTiles`:
+Below `PlayScene::Die`, add `PlayScene::AfterWait`:
 
-```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L47-L72"
+```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L34-L51"
 ```
 
-The player's body can touch at most a few tiles, the ones under its box. For each of them, `TouchTiles` checks whether the body overlaps the hit box of the tile. A coin is collected and removed from the level. Spikes kill the player. The flag (or its pole) finishes the level, but only once, because the player can touch the flag in several frames.
+`AfterWait` is called when the `waitTime` after dying or after touching the flag has passed. After dying, the game is over and returns to the main menu screen when there are no lives left. Otherwise, the `coins` are reset to the number of coins the player had a the start of the level, and the level starts again. After the flag, `++levelNumber` goes to the next level. The `++` in front is a *pre-increment* adds 1 *before* the comparison is made, so after the last level, the game returns to the main menu scene too. Later, we'll add a game over scene that is shown if the player dies or finishes the last level.
 
-Add `Die`:
+Below `PlayScene::AfterWait`, add `PlayScene::TouchTiles`:
 
-```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L74-L81"
+```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L53-L78"
 ```
 
-The player can only die while playing. Without that check, a player who falls onto two tiles of spikes at once would lose two lives.
+The player's body can touch at most a few tiles at the same time, the ones under its box. For each of them, `TouchTiles` checks whether the body overlaps the hit box of the tile. If the player is touching a coin (`'C'`), it is collected and removed from the level. Spikes (`'^'`) kill the player. The flag (`'F'`) (or its pole (`'|'`)) finishes the level.
 
-Add `AfterWait`:
+Now change `PlayScene::Tick`:
 
-```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L83-L100"
+```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L80-L100" {6-13,16-17,19}
 ```
 
-After dying, the game is over when there are no lives left. Otherwise, the coins of the level come back, and the level starts again. After the flag, `++levelNumber` goes to the next level. The `++` in front adds 1 *before* the comparison, so after the last level, the game is over too. For now, the end of the game goes back to the title screen.
+The `level` ticks all the time, so the coins keep spinning. But while the scene waits, after dying or after touching the flag, the player doesn't move anymore, and `AfterWait` is called when the `waitTime` reaches 0. `TouchTiles` checks what the player touches (a coin, a spike, or the flag), and falling out of the bottom of the level now costs a life.
 
 ### Blinking and the HUD
 
@@ -1151,21 +1169,21 @@ In `play_scene.cpp`, `StartLevel` makes the enemies of the level:
 
 `emplace_back` makes a new `Enemy` at the end of the vector, with the values that you give it as the arguments of its constructor. `enemies.clear()` removes the enemies of the previous try first.
 
-In `Tick`, move the enemies, and check whether the player touches one:
-
-```cpp source="tmpl8-part-18/7-enemies/src/play_scene.cpp#L42-L50" {2-3,5}
-```
-
-The enemies move before the player is checked against them, so the player always touches the enemies where they are in this frame.
-
 Below `TouchTiles`, add `TouchEnemies`:
 
-```cpp source="tmpl8-part-18/7-enemies/src/play_scene.cpp#L80-L103"
+```cpp source="tmpl8-part-18/7-enemies/src/play_scene.cpp#L83-L106"
 ```
 
 When the player touches an enemy, what happens depends on how. If the player falls (a positive y velocity), and the bottom of the player is in the top half of the enemy, the player landed on it. The enemy is squashed, and the player bounces. Any other touch costs a life. Dying enemies are skipped, so a squashed enemy can't hurt you on its way down.
 
 `std::erase_if` removes the enemies from the vector for which the lambda returns `true`, which are the ones that fell off the bottom of the screen. `[bottom]` *captures* `bottom`, so that the lambda can use it.
+
+In `Tick`, move the enemies, and call `TouchEnemies` to check whether the player touches one:
+
+```cpp source="tmpl8-part-18/7-enemies/src/play_scene.cpp#L122-L130" {2-3,5}
+```
+
+The enemies move before the player is checked against them, so the player always touches the enemies where they are in this frame.
 
 In `Draw`, draw the enemies after the level, and before the player:
 
@@ -1333,33 +1351,33 @@ In `play_scene.cpp`, the level music starts with every level:
 
 Dying and the flag stop the music (you'll add that next), so the music starts at the beginning with every try and every level.
 
-In `TouchTiles`, a coin plays a sound, and the flag stops the music and plays a fanfare:
-
-```cpp source="tmpl8-part-18/8-sound/src/play_scene.cpp#L64-L79" {6,13-15}
-```
-
-The fanfare takes about 5 seconds, so the scene waits that long before it starts the next level.
-
-In `TouchEnemies`, a squashed enemy makes a sound:
-
-```cpp source="tmpl8-part-18/8-sound/src/play_scene.cpp#L93-L98" {5}
-```
-
-The sound plays together with the squash and the bounce, so you hear it at the moment you land on the enemy.
-
 `Die` stops the music, and plays the sound of losing a life:
 
-```cpp source="tmpl8-part-18/8-sound/src/play_scene.cpp#L110-L119" {8-9}
+```cpp source="tmpl8-part-18/8-sound/src/play_scene.cpp#L29-L38" {8-9}
 ```
 
 The music stops first, so the sound of losing a life isn't drowned out by it.
 
 When the last life is gone, `AfterWait` plays a short jingle:
 
-```cpp source="tmpl8-part-18/8-sound/src/play_scene.cpp#L121-L130" {7}
+```cpp source="tmpl8-part-18/8-sound/src/play_scene.cpp#L40-L49" {7}
 ```
 
 The jingle keeps playing while the game switches to the title screen. A one-shot plays until it ends, also when the scene that played it is gone.
+
+In `TouchTiles`, a coin plays a sound, and the flag stops the music and plays a fanfare:
+
+```cpp source="tmpl8-part-18/8-sound/src/play_scene.cpp#L70-L85" {6,13-15}
+```
+
+The fanfare takes about 5 seconds, so the scene waits that long before it starts the next level.
+
+In `TouchEnemies`, a squashed enemy makes a sound:
+
+```cpp source="tmpl8-part-18/8-sound/src/play_scene.cpp#L99-L104" {5}
+```
+
+The sound plays together with the squash and the bounce, so you hear it at the moment you land on the enemy.
 
 Finally, the jump. In `player.cpp`, play the jump sound when the player jumps:
 
@@ -1575,19 +1593,19 @@ In `play_scene.cpp`, include `message_scene.hpp`. The constructor starts at `fir
 
 `levelNumber(firstLevel)` sets the first level in the initializer list, so it's there before `StartLevel` loads the level.
 
-In `Tick`, <kbd>P</kbd> pauses the game (<kbd>Escape</kbd> would be more usual, but the template closes the game with <kbd>Escape</kbd>). While the game is paused, only the pause menu works, and the rest of `Tick` is skipped, so nothing moves:
-
-```cpp source="tmpl8-part-18/9-menus/src/play_scene.cpp#L32-L47" {5-16}
-```
-
-The game can only be paused while the player plays, not while it waits after dying or after the flag. <kbd>P</kbd> also continues the game, just like RESUME. The `return` skips the rest of `Tick`, so the level, the player and the enemies stand still.
-
 In `AfterWait`, the end of the game shows the message scene, with the coins as the message:
 
-```cpp source="tmpl8-part-18/9-menus/src/play_scene.cpp#L136-L154" {8,15}
+```cpp source="tmpl8-part-18/9-menus/src/play_scene.cpp#L43-L61" {8,15}
 ```
 
 At GAME OVER, the message shows the coins that the player had when the last level started, because the coins of the level are lost with the last life.
+
+In `Tick`, <kbd>P</kbd> pauses the game (<kbd>Escape</kbd> would be more usual, but the template closes the game with <kbd>Escape</kbd>). While the game is paused, only the pause menu works, and the rest of `Tick` is skipped, so nothing moves:
+
+```cpp source="tmpl8-part-18/9-menus/src/play_scene.cpp#L119-L134" {5-16}
+```
+
+The game can only be paused while the player plays, not while it waits after dying or after the flag. <kbd>P</kbd> also continues the game, just like RESUME. The `return` skips the rest of `Tick`, so the level, the player and the enemies stand still.
 
 At the end of `Draw`, the pause menu is drawn on top of everything:
 

@@ -29,41 +29,35 @@ namespace Tmpl8
         game.GetSounds().PlayLevelMusic();
     }
 
-    void PlayScene::Tick(float deltaTime)
+    void PlayScene::Die()
     {
-        if (game.GetKeyPressed(game.KeyFor(SDLK_C)))
-            showColliders = !showColliders;
-        // P pauses the game, and the pause menu continues it, or goes back to the main menu.
-        if (game.GetKeyPressed(SDL_SCANCODE_P) && state == State::Playing)
-            paused = !paused;
-        if (paused)
-        {
-            switch (pauseMenu.Tick(game))
-            {
-            case ResumeButton: paused = false; break;
-            case MainMenuButton: game.ChangeScene(std::make_unique<MenuScene>(game)); break;
-            }
-            return;
-        }
-
-        level.Tick(deltaTime);
         if (state != State::Playing)
+            return;
+        state = State::Dying;
+        waitTime = 1.5f;
+        lives--;
+        game.GetSounds().StopMusic();
+        game.GetSounds().Play(Effect::Hurt);
+    }
+
+    void PlayScene::AfterWait()
+    {
+        if (state == State::Dying)
         {
-            waitTime -= deltaTime;
-            if (waitTime <= 0)
-                AfterWait();
+            if (lives == 0)
+            {
+                game.GetSounds().Play(Effect::Lose);
+                game.ChangeScene(std::make_unique<MessageScene>(game, "GAME OVER", std::format("COINS: {}", coinsAtStart)));
+                return;
+            }
+            coins = coinsAtStart; // the coins of this level come back
+        }
+        else if (++levelNumber > LevelCount)
+        {
+            game.ChangeScene(std::make_unique<MessageScene>(game, "YOU WIN!", std::format("COINS: {}", coins)));
             return;
         }
-
-        player.Tick(game, level, deltaTime);
-        for (Enemy& enemy : enemies)
-            enemy.Tick(level, deltaTime);
-        TouchTiles();
-        TouchEnemies();
-        // Falling out of the bottom of the level.
-        if (player.GetBody().position.y > level.Height())
-            Die();
-        camera.Follow(player.GetBody().position, level.Size(), deltaTime);
+        StartLevel();
     }
 
     // What the player touches: coins, spikes or the flag.
@@ -122,35 +116,41 @@ namespace Tmpl8
         std::erase_if(enemies, [bottom](const Enemy& enemy) { return enemy.IsGone(bottom); });
     }
 
-    void PlayScene::Die()
+    void PlayScene::Tick(float deltaTime)
     {
-        if (state != State::Playing)
-            return;
-        state = State::Dying;
-        waitTime = 1.5f;
-        lives--;
-        game.GetSounds().StopMusic();
-        game.GetSounds().Play(Effect::Hurt);
-    }
-
-    void PlayScene::AfterWait()
-    {
-        if (state == State::Dying)
+        if (game.GetKeyPressed(game.KeyFor(SDLK_C)))
+            showColliders = !showColliders;
+        // P pauses the game, and the pause menu continues it, or goes back to the main menu.
+        if (game.GetKeyPressed(SDL_SCANCODE_P) && state == State::Playing)
+            paused = !paused;
+        if (paused)
         {
-            if (lives == 0)
+            switch (pauseMenu.Tick(game))
             {
-                game.GetSounds().Play(Effect::Lose);
-                game.ChangeScene(std::make_unique<MessageScene>(game, "GAME OVER", std::format("COINS: {}", coinsAtStart)));
-                return;
+            case ResumeButton: paused = false; break;
+            case MainMenuButton: game.ChangeScene(std::make_unique<MenuScene>(game)); break;
             }
-            coins = coinsAtStart; // the coins of this level come back
-        }
-        else if (++levelNumber > LevelCount)
-        {
-            game.ChangeScene(std::make_unique<MessageScene>(game, "YOU WIN!", std::format("COINS: {}", coins)));
             return;
         }
-        StartLevel();
+
+        level.Tick(deltaTime);
+        if (state != State::Playing)
+        {
+            waitTime -= deltaTime;
+            if (waitTime <= 0)
+                AfterWait();
+            return;
+        }
+
+        player.Tick(game, level, deltaTime);
+        for (Enemy& enemy : enemies)
+            enemy.Tick(level, deltaTime);
+        TouchTiles();
+        TouchEnemies();
+        // Falling out of the bottom of the level.
+        if (player.GetBody().position.y > level.Height())
+            Die();
+        camera.Follow(player.GetBody().position, level.Size(), deltaTime);
     }
 
     void PlayScene::Draw(Surface& screen)

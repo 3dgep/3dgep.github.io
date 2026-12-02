@@ -662,9 +662,9 @@ Below it, add the `Level::Move` method:
 ```cpp source="tmpl8-part-18/4-player/src/level.cpp#L144-L172"
 ```
 
-The `Move` method moves a body by its velocity. Tt does that in two steps, first sideways, and then up or down. After each step, it checks whether the body is in a solid tile. If it is, the body moves back to the edge of that tile, and its velocity in that direction becomes 0. Moving right into a wall puts the right edge of the body against the left edge of the wall tile. Falling onto the ground puts the bottom of the body on the top of the ground tile, and then the body's `onGround` flag gets set to `true`.
+The `Move` method moves a body by its velocity. It does that in two steps, first sideways, and then up or down. After each step, it checks whether the body is in a solid tile. If it is, the body moves back to the edge of that tile, and its velocity in that direction becomes 0. Moving right into a wall puts the right edge of the body against the left edge of the wall tile. Falling onto the ground puts the bottom of the body on the top of the ground tile, and then the body's `onGround` flag gets set to `true`.
 
-Why two steps? When a body moves diagonally into a corner, one check can't tell whether it hit the wall from the side or the floor from above. With two steps, the sideways step only knows about walls, and the vertical step only about floors and ceilings. A body that runs along the ground and falls a bit every frame (because of gravity) lands on the ground in the vertical step, and isn't stopped by it in the sideways step.
+Why two steps? When a body moves diagonally into a corner, one check can't tell whether it hit the wall from the side or the floor from above. With two steps, the sideways step only knows about walls, and the vertical step only knows about floors and ceilings. A body that runs along the ground and falls a bit every frame (because of gravity) lands on the ground in the vertical step, and isn't stopped by it in the sideways step.
 
 :::note
 `Move` works as long as a body doesn't move more than a whole tile in one frame. A tile is 18 pixels, and the game runs at least at 30 frames per second (that's the limit in `Game::Tick`), so a body can move up to 540 pixels per second. Neither the player nor the enemies move that fast.
@@ -677,15 +677,15 @@ Add a header file `player.hpp`:
 ```cpp source="tmpl8-part-18/4-player/src/player.hpp#L1-L25"
 ```
 
-The player has a body, and keeps track of which way it's facing. `Spawn` puts the player at the starting position.
+The player has a `body`, and keeps track of which way it's facing. The `Player::Spawn` method puts the player at the starting position.
 
-The sprites of the characters are in `characters.png`. It has 9 frames on a row, and the first three rows are the characters of Kenney's pack, facing left. The template's `Sprite` can't draw a frame mirrored, so the next three rows have the same characters facing right. That's why the frame of a character facing right is 27 (3 rows of 9) frames further on. The last six rows have all of them upside down, which you will need for the enemies when they die.
+The sprites of the characters are in `characters.png`. It has 9 frames per row, and the first three rows are the characters of Kenney's pack, facing left. The template's `Sprite` can't draw a frame mirrored, so the next three rows have the same characters facing right. That's why the frame of a character facing right is 27 (3 rows of 9) frames further on. The last six rows have all of them upside down, which you will need later for the enemies when they die.
 
 <img src="/images/cpp-fast-track-18/characters.png" alt="The 9 by 12 frames of characters.png, enlarged, with the frame index in the top-left corner of each frame, from 0 to 107. Rows 0 to 2 (frames 0 to 26) face left: five aliens in space helmets with two frames each, a spiked ball, a crate with a face, a small orange creature, drills, small and big blue blocks, and a flying creature with wings. Rows 3 to 5 (frames 27 to 53) are the same frames facing right, and rows 6 to 8 and 9 to 11 are both of them upside down." width="839" height="923" class="screenshot pixelated" />
 
 <div class="caption">
 
-The frames of `characters.png` (enlarged). The frame of a sprite is its row × 9 + its column, so the same character facing right is always 27 frames further on.
+The frames of `characters.png` (enlarged). The frame of a sprite is its row × 9 + its column, and the same character facing right is always 27 frames further on.
 
 </div>
 
@@ -694,14 +694,14 @@ Add `player.cpp`, with some constants that control how the player moves:
 ```cpp source="tmpl8-part-18/4-player/src/player.cpp#L1-L18"
 ```
 
-These constants are in an *unnamed namespace*. Like a `static` function, the names in an unnamed namespace can only be used in this `.cpp` file, so they never clash with names in the rest of the game.
+These constants are in an *unnamed namespace*. Like a `static` function, the names in an unnamed namespace can only be used in this `.cpp` file (they are not exported), so they never clash with names in other source files.
 
 Below the constants, in the same unnamed namespace, add this small helper function:
 
 ```cpp source="tmpl8-part-18/4-player/src/player.cpp#L20-L27"
 ```
 
-The `MoveTowards` function changes a value in the direction of a target, but no further than the target. It's how the player speeds up and slows down.
+The `MoveTowards` function moves `value` towards `target` by `step`, but not further than `target`. We'll use it to move the player's velocity towards `RunSpeed`.
 
 `Player::Spawn` puts the player on its starting position:
 
@@ -725,9 +725,9 @@ The player on its start tile. The body (blue) is smaller than the sprite (grey),
 
 The arrow keys, or <kbd>A</kbd> and <kbd>D</kbd>, give the horizontal direction. These are *scancodes*, the positions of the keys on the keyboard, not what is printed on them (see [Scancodes and keycodes](/cpp-fast-track-14-fileio/#scancodes-and-keycodes) in part 14). The keys for moving are chosen for where they are on the keyboard, so a keyboard with a different layout has the same position.
 
-The player doesn't start and stop instantly, but speeds up and slows down with an acceleration. In the air, the acceleration is lower, so the player has less control there, but not none. That's how the players of most platformers expect it to be.
+The player doesn't start and stop instantly, but speeds up and slows down with an acceleration using the `MoveTowards` function. In the air, the acceleration is lower, so the player has less control there, but not none. That's how the players of most platformers expect it to be.
 
-A jump can only start when the player is on the ground, and gives the player an upward velocity (a negative y, because y goes down on the screen). Gravity pulls the velocity down a bit in every frame, until the player falls at `MaxFallSpeed`. Then `Move` moves the player through the level and performs collision detection.
+A jump can only start when the player is on the ground, and gives the player an upward velocity (a -y, because y increases downwards in screen space). Gravity pulls the velocity down a bit in every frame, until the player falls at `MaxFallSpeed`. Then `Move` moves the player through the level and performs collision detection.
 
 `Player::Draw` draws the sprite, taking the position of the camera into account:
 
@@ -777,7 +777,7 @@ Add `PlayScene::DrawColliders` at the bottom of the file:
 ```cpp source="tmpl8-part-18/4-player/src/play_scene.cpp#L35-L54"
 ```
 
-`draw` is a *lambda*, a function without a name, that you can make inside another function. `[&]` lets it use the variables of the function around it, like `screen`, `cameraX` and `cameraY`, by reference. It draws the outline of a box, at its place on the screen. `DrawColliders` draws the solid tiles on the screen in green, and the body of the player in magenta.
+`draw` (line 39) is a *lambda* (an unnamed function), that you can make in the scope of another function (like a nested function in other programming languages). `[&]` lets it *capture* the variables around it, like `screen`, `cameraX` and `cameraY`, by reference. It draws the outline of a box, at its place on the screen. `DrawColliders` draws the solid tiles on the screen in green, and the body of the player in magenta.
 
 :::note[Why a lambda?]
 `draw` could also be a free function, but then it would need the `screen` and the position of the camera to be passed as parameters to the function, and every call would have to pass them: `draw(screen, cameraX, cameraY, level.HitBox(x, y), 0x00c000)`. The lambda captures these variables from the local scope, so each call only passes what changes for each `draw` call: the box and its colour. And because `draw` is only useful inside `DrawColliders`, it lives there, instead of adding a name to the scope of the file despite nothing else using it. See [lambda expressions](https://www.learncpp.com/cpp-tutorial/introduction-to-lambdas-anonymous-functions/) on Learn C++ for more.
@@ -869,7 +869,7 @@ Tap <kbd>Space</kbd> for a small hop, or hold it for a high jump. (Click the dem
 </div>
 
 :::tip
-The numbers at the top of `player.cpp` decide how the game feels. Try a lower `Gravity` for floaty jumps, a higher `Acceleration` for snappy running, or a `CoyoteTime` of 0 to feel what it's like without coyote time. Tuning these numbers until the game feels right is a big part of making a platformer.
+The constants at the top of `player.cpp` decide how the game feels. Try a lower `Gravity` for floaty jumps, a higher `Acceleration` for snappy running, or a `CoyoteTime` of 0 to feel what it's like without coyote time. Tweaking these numbers until the game feels right is a big part of making a platformer fun.
 :::
 
 ## Coins, Spikes and the Flag

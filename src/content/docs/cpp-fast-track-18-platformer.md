@@ -963,7 +963,7 @@ Below `PlayScene::StartLevel`, add `PlayScene::Die`:
 ```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L25-L32"
 ```
 
-The player can only die while playing. Without that check, a player who falls in between two spike tiles in the same frame would lose two lives!
+The player can only die while in the `Playing` state. Without that check, a player who falls in between two spike tiles in the same frame would lose two lives!
 
 Below `PlayScene::Die`, add `PlayScene::AfterWait`:
 
@@ -977,7 +977,7 @@ Below `PlayScene::AfterWait`, add `PlayScene::TouchTiles`:
 ```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L53-L78"
 ```
 
-The player's body can touch at most a few tiles at the same time, the ones under its box. For each of them, `TouchTiles` checks whether the body overlaps the hit box of the tile. If the player is touching a coin (`'C'`), it is collected and removed from the level. Spikes (`'^'`) kill the player. The flag (`'F'`) (or its pole (`'|'`)) finishes the level.
+The two loops go through every tile that the player's body overlaps, from the tile of its top-left corner to the tile of its bottom-right corner. The body is 14×20 pixels and a tile is 18×18, so that's at most 6 tiles (2 columns and 3 rows). The `- 0.01f` keeps a body that ends exactly on the edge of a tile from also counting the next tile. For each of these tiles, `TouchTiles` checks whether the body overlaps the hit box of the tile. If the player is touching a coin (`'C'`), it is collected and removed from the level. Spikes (`'^'`) kill the player. The flag (`'F'`) (or its pole (`'|'`)) finishes the level.
 
 Now change `PlayScene::Tick`:
 
@@ -988,28 +988,28 @@ The `level` ticks all the time, so the coins keep spinning. But while the scene 
 
 ### Blinking and the HUD
 
-In `Draw`, the player blinks after dying, and the *HUD* (the *heads-up display*, the information on top of the game) shows the lives, the coins and the number of the level:
+In `Draw`, the player blinks after dying, and the *HUD* (the *heads-up display*, the information on top of the game) shows the lives, the coins and the level number:
 
 ```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L102-L113" {5-6,11}
 ```
 
 `waitTime * 10` counts down by 10 every second, so `% 2` switches between 0 and 1 ten times per second. The player is only drawn when it's 0, which makes it blink.
 
-`DrawColliders` shows the hit boxes too, in the colour of what they do:
+`DrawColliders` shows the hit boxes for the spikes, coins, and flag, in the colour depending on the type of object:
 
 ```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L115-L141" {1-2,15,18-23}
 ```
 
-The spikes are red, because they hurt. The coins are yellow, and the flag and its pole are blue.
+The spikes colliders are drawn red, because they hurt. The coins are yellow, and the flag and its poles are blue.
 
-At the bottom of the file, add `DrawHud`:
+At the bottom of the file, add the `PlayScene::DrawHud` method:
 
 ```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L143-L158"
 ```
 
-The HUD has a heart for each life, and below the hearts a coin with the number of coins. The number of the level is in the top-right corner. `Text::Width` gives the width of the text, so the text ends 6 pixels before the right edge of the screen.
+The HUD draws a heart for each life, and below the hearts a coin with the number of coins. The level number is drawn in the top-right corner. `Text::Width` gives the width of the text with 6 pixels of padding on the right edge of the screen.
 
-Press <kbd>F5</kbd>, and play all three levels. Press <kbd>C</kbd> to see the hit boxes of the spikes and the coins:
+Press <kbd>F5</kbd> in Visual Studio. You should be able to play all three levels. Press <kbd>C</kbd> to see the hit boxes of the spikes and the coins:
 
 <iframe class="embed embed-tmpl8 embed-480x270" src="/demos/cpp-fast-track-18-pickups/index.html" title="Alien Jump with coins to collect, spikes, lives, a flag at the end of each level and a HUD" loading="lazy" allowfullscreen></iframe>
 
@@ -1021,7 +1021,7 @@ Collect the coins, avoid the spikes and the holes, and reach the flag. (Click th
 
 ## Enemies
 
-A platformer needs enemies. Alien Jump has two kinds. A *walker* is a little robot that walks back and forth on a platform, and a *flyer* is a bat-like creature that flies back and forth while it bobs up and down. Touching an enemy costs a life, unless you jump on top of it. Then it's squashed, and it falls off the screen upside down, like in the old platformers.
+A platformer needs enemies. Alien Jump has two kinds: a *walker* is a little robot that walks back and forth on a platform, and a *flyer* is a bat-like creature that flies back and forth while it bobs up and down. Touching an enemy costs a life, unless you jump on top of it. Then it's squashed, and it falls off the screen upside down, like in the old platformers.
 
 ### Walls
 
@@ -1060,6 +1060,14 @@ The constructor sets up the body:
 ```
 
 A walker stands on the bottom of its tile, like the player. A flyer starts in the middle of its tile, and remembers that position as the middle of its flight. `vec2(Level::TileSize)` is a `vec2` with the tile size as both its x and its y.
+
+<img src="/images/cpp-fast-track-18/enemy-bodies.png" alt="Frames 18 and 19 (the walking robot) and frames 24 and 25 (the bat flapping its wings) of characters.png, enlarged so that every pixel is a square, each inside a dashed outline of its 24 by 24 sprite. The walker's body, a red box of 16 by 12 pixels, is in the middle at the bottom of the sprite, around the robot's lower half and its feet. The flyer's body, a red box of 14 by 12 pixels, is in the middle of the sprite, around the bat's body, and the tips of its wings stick out." width="768" height="300" class="screenshot light-only" /><img src="/images/cpp-fast-track-18/enemy-bodies-dark.png" alt="Frames 18 and 19 (the walking robot) and frames 24 and 25 (the bat flapping its wings) of characters.png, enlarged so that every pixel is a square, each inside a dashed outline of its 24 by 24 sprite. The walker's body, a red box of 16 by 12 pixels, is in the middle at the bottom of the sprite, around the robot's lower half and its feet. The flyer's body, a red box of 14 by 12 pixels, is in the middle of the sprite, around the bat's body, and the tips of its wings stick out." width="768" height="300" class="screenshot dark-only" />
+
+<div class="caption">
+
+The frames of the walker and the flyer (enlarged), with their bodies in red, the colour that `DrawColliders` uses for them. The bodies are smaller than the sprites, so the player has to really touch an enemy to get hurt.
+
+</div>
 
 `Squash` makes the enemy hop up a bit:
 

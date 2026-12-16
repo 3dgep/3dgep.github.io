@@ -892,21 +892,21 @@ The coins spin, and the flag waves, so the level keeps track of the `time` and i
 
 This way, the animations are restarted at the beginning of every level new level.
 
-Below `Level::TileAt`, add the `Level::SetTile` method, which the scene uses to remove a coin that the player collected:
+Below `Level::TileAt`, add the `Level::SetTile` method, which the scene will use to remove a coin that the player collected later:
 
 ```cpp source="tmpl8-part-18/6-pickups/src/level.cpp#L49-L53"
 ```
 
 Like `Level::TileAt`, it first checks that the `x`, and `y` coordinates are in the level. A tile outside the level is ignored.
 
-Change the `Level::HitBox` method. The spikes (`'^'`)and the coins (`'C'`) get smaller hit boxes:
+Change the `Level::HitBox` method. The spikes (`'^'`)and the coins (`'C'`) get smaller hit boxes to better fit the sprite image:
 
 ```cpp source="tmpl8-part-18/6-pickups/src/level.cpp#L64-L83" {1-2,8-18}
 ```
 
 The spikes of `tiles.png` are 16 pixels wide and 7 pixels high, at the bottom of their tile. `box.position += vec2(1, 11)` moves the box 1 pixel to the right and 11 pixels down.
 
-In `Frame`, the coin and the flag switch between two frames:
+In `Level::Frame`, the coin and the flag switch between two frames using the `flip` variable:
 
 ```cpp source="tmpl8-part-18/6-pickups/src/level.cpp#L85-L104" {4,9,11}
 ```
@@ -928,11 +928,11 @@ The play scene keeps the score, and goes through the levels. Change `play_scene.
 ```cpp source="tmpl8-part-18/6-pickups/src/play_scene.hpp#L1-L49" {17,24,26-30,39,42-47}
 ```
 
-`LevelCount` is the number of levels in the `assets/levels` folder. The `State` enum says what the scene is doing. While the player plays, the state is `State::Playing`. After dying, the state is `State::Dying` for a moment, and the player sprite blinks before the level starts again. After touching the flag, the state is `State::Finished` for a moment, before the next level starts. `waitTime` is how much time the game waits in the `State::Dying` and `State::Finished` states.
+`LevelCount` is the number of levels in the `assets/levels` folder. The `State` enum says what the scene is doing. While the player plays, the state is `State::Playing`. After dying, the state becomes `State::Dying` for a moment, and the player sprite blinks before restarting the level. After touching the flag, the state becomes `State::Finished` for a moment, before the next level starts. `waitTime` is how much time the game waits in the `State::Dying` and `State::Finished` states before going to the next state.
 
 `enum class` is a *scoped enumeration*. Its values are written as `State::Playing` instead of just `Playing`, so they can't clash with other names, and, unlike *unscoped enumerations*, `State` can't be implicitly converted to an `int` by accident.
 
-`icons` is a second sprite of `tiles.png`, for the heart and the coin at the top of the screen. It's a separate sprite, because the level changes the frame of its own `tiles` sprite all the time.
+`icons` is a second sprite of `tiles.png`, for the heart and the coin at the top of the screen. It's the same sprite that is loaded in the `Level` class but we'll just load it again for the UI icons that are drawn to the screen by the `PlayScene` class.
 
 <img src="/images/cpp-fast-track-18/play-scene-tiles.png" alt="The 20 by 9 tiles of tiles.png, enlarged, with the row and column numbers. Only two tiles are highlighted, and the others are dimmed: the red heart in row 2, column 4, labelled 44, and the coin in row 7, column 11, labelled 151." width="749" height="349" class="screenshot pixelated" />
 
@@ -942,21 +942,27 @@ The frames of `tiles.png` that the `icons` sprite draws (enlarged): the heart (f
 
 </div>
 
-In `play_scene.cpp`, include `menu_scene.hpp` (the game goes back to the main menu screen when it's game over) and `<format>` which is used to format the level file to load. The level now starts in a function of its own, so that the scene can start a level again, or start the next one. The constructor only calls it:
+In `play_scene.cpp`, include `menu_scene.hpp` (the game goes back to the main menu screen when it's game over) and `<format>` which includes the `std::format` function which is used to format the level file to load. The level now starts in the `PlayScene::StartLevel` method, so that the scene can start the next level . The constructor only calls it:
 
 ```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L1-L13" {4,6,12}
 ```
 
-Below the constructor, add `PlayScene::StartLevel`:
+Below the constructor, add `PlayScene::StartLevel` method:
 
-```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L15-L23" {1-4,7-9}
+```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L15-L23"
 ```
 
-`std::format` makes a string from a pattern, and puts the values into the `{}`s. For `levelNumber` 2, `std::format("assets/levels/level{}.txt", levelNumber)` makes `"assets/levels/level2.txt"`. Every level has its own background too, so `StartLevel` makes a new `Background` with the background strip of the level, and assigns it to `background`.
+The `std::format` function builds a string from a *format string*, and puts the values into the `{}`s. For `levelNumber` 2, `std::format("assets/levels/level{}.txt", levelNumber)` makes `"assets/levels/level2.txt"`. Every level has its own background too, so `StartLevel` makes a new `Background` with the background strip of the level, and assigns it to the `background` member variable.
 
-`coinsAtStart` remembers how many coins the player had when completing the previous level. When the player dies, the coins are reset to the number of coins the player had when starting the level.
+`coinsAtStart` (on line 21) remembers how many coins the player had when completing the previous level. When the player dies, the coins are reset to the number of coins the player had when starting the current level.
 
-`PlayScene::Tick` is going to use three new functions: `PlayScene::Die`, `PlayScene::AfterWait` and `PlayScene::TouchTiles`. Add them first, between the `PlayScene::StartLevel` and `PlayScene::Tick` methods.
+`PlayScene::Tick` is going to use three new functions:
+
+1. `PlayScene::Die`,
+2. `PlayScene::AfterWait`
+3. `PlayScene::TouchTiles`.
+
+Add them first, between the `PlayScene::StartLevel` and `PlayScene::Tick` methods.
 
 Below `PlayScene::StartLevel`, add `PlayScene::Die`:
 

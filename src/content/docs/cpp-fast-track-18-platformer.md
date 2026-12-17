@@ -976,16 +976,20 @@ Below `PlayScene::Die`, add `PlayScene::AfterWait`:
 ```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L34-L51"
 ```
 
-`AfterWait` is called when the `waitTime` after dying or after touching the flag has passed. After dying, the game is over and returns to the main menu screen when there are no lives left. Otherwise, the `coins` are reset to the number of coins the player had a the start of the level, and the level starts again. After the flag, `++levelNumber` goes to the next level. The `++` in front is a *pre-increment* adds 1 *before* the comparison is made, so after the last level, the game returns to the main menu scene too. Later, we'll add a game over scene that is shown if the player dies or finishes the last level.
+`AfterWait` is called from `Tick` when the `waitTime` has passed after dying or after touching the flag. After dying, the game is over and returns to the main menu screen when there are no lives left. Otherwise, the `coins` are reset to the number of coins the player had at the start of the level, and the level starts again.
+
+After the player touches the flag, `++levelNumber` goes to the next level. The `++` in front is a *pre-increment*, which adds 1 *before* the comparison is made, so after the last level, the game returns to the main menu scene too. Later, we'll add a game over scene that is shown if the player dies or finishes the last level.
 
 Below `PlayScene::AfterWait`, add `PlayScene::TouchTiles`:
 
 ```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L53-L78"
 ```
 
-The two loops go through every tile that the player's body overlaps, from the tile of its top-left corner to the tile of its bottom-right corner. The body is 14×20 pixels and a tile is 18×18, so that's at most 6 tiles (2 columns and 3 rows). The `- 0.01f` keeps a body that ends exactly on the edge of a tile from also counting the next tile. For each of these tiles, `TouchTiles` checks whether the body overlaps the hit box of the tile. If the player is touching a coin (`'C'`), it is collected and removed from the level. Spikes (`'^'`) kill the player. The flag (`'F'`) (or its pole (`'|'`)) finishes the level.
+The two loops go through every tile that the player's body overlaps, from the tile of its top-left corner to the tile of its bottom-right corner. The body is 14×20 pixels and a tile is 18×18, so that's at most 6 tiles (2 columns and 3 rows). The `- 0.01f` keeps a body that ends exactly on the edge of a tile from also counting the next tile.
 
-Now change `PlayScene::Tick`:
+For each of these tiles, `TouchTiles` checks whether the body overlaps the hit box of the tile. If the player is touching a coin (`'C'`), it is collected and removed from the level, spikes (`'^'`) kill the player, and the flag (`'F'`) (or its pole (`'|'`)) finishes the level.
+
+Now change `PlayScene::Tick` to use the new functions we just created:
 
 ```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L80-L100" {6-13,16-17,19}
 ```
@@ -994,14 +998,14 @@ The `level` ticks all the time, so the coins keep spinning. But while the scene 
 
 ### Blinking and the HUD
 
-In `Draw`, the player blinks after dying, and the *HUD* (the *heads-up display*, the information on top of the game) shows the lives, the coins and the level number:
+In `PlayScene::Draw`, the player blinks after dying, and the *HUD* (the *heads-up display*, the information on top of the screen) shows the lives, the coins and the level number:
 
 ```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L102-L113" {5-6,11}
 ```
 
-`waitTime * 10` counts down by 10 every second, so `% 2` switches between 0 and 1 ten times per second. The player is only drawn when it's 0, which makes it blink.
+`waitTime * 10` counts down by 10 every second, so `% 2` switches between 0 and 1 ten times per second. The player is only drawn when not dead or when it's 0, which makes it blink when it is dead.
 
-`DrawColliders` shows the hit boxes for the spikes, coins, and flag, in the colour depending on the type of object:
+`PlayScene::DrawColliders` shows the hit boxes for the spikes, coins, and flag, in the colour depending on the type of object:
 
 ```cpp source="tmpl8-part-18/6-pickups/src/play_scene.cpp#L115-L141" {1-2,15,18-23}
 ```
